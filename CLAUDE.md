@@ -1,7 +1,8 @@
 # Benchmix — read this first
 
 An offline mashup editor for Daniel Mackey. `README.md` says what it is, `docs/DESIGN.md` is the
-architecture, `docs/DECISIONS.md` what was decided and why, `docs/VERIFICATION.md` the evidence.
+architecture, `docs/DECISIONS.md` what was decided and why, `docs/VERIFICATION.md` the evidence,
+`docs/ANDROID.md` the phone app.
 
 This file only covers what a confident first read gets **wrong**. It earns its place by preventing
 mistakes, not by describing the project.
@@ -367,6 +368,70 @@ Nothing is attributed to Daniel unless quoted verbatim with a date. Keep that ru
   by the sandbox). Read the shortcut's target and its version (`0.1.0+<commit>`) before saying what
   his copy has.
 
+## The phone app
+
+Benchmix for Android (2026-12-02): a cut-and-splice editor for one song at a time, standalone, for
+his Galaxy A54. `docs/ANDROID.md` says how it is built. Four milestones; milestone 1 is built.
+**After each milestone, stop and wait for his report before starting the next.**
+
+- **Engine and Core have files named `*.Windows.cs`.** They are the Windows halves of partial
+  classes (`AudioClip`, `PlaybackEngine`, `Renderer`, `ProjectSession`, and `WasapiDevices` whole),
+  moved there unchanged so the phone's build can leave them out. Do not fold them back, and put
+  nothing Windows-only anywhere else in Engine, Core or Mobile: the Android build is what catches it.
+- **`src/Benchmix.Android` is not in `Benchmix.slnx`, and Engine, Core and Mobile target Windows
+  alone.** On purpose. The desktop's SDK, in Program Files, has no Android workload and cannot be
+  given one without an admin prompt; a second target framework in any of them stops `dotnet test`
+  building. The app links their source files and is built with a private SDK. Do not "tidy" this
+  into multi-targeting.
+- **No namespace is called `Benchmix.Android`.** Inside `Benchmix.*` it would hide Android's own
+  namespace from every linked file. The app's code is `Benchmix.Phone`.
+- **The stretcher on the phone throws** (`Platform/StretchUnavailable.cs`). A track at tempo 1.0
+  and pitch 0 never builds one, and that is all the phone sets. Do not "implement" it, and never
+  set a phone track's `Speed`, `Semitones`, ramps or warp markers.
+- **A clip moves only after a press and hold; a plain drag scrolls.** Not a missing drag. The same
+  finger scrolls, and a clip moved by a scroll would trim what it landed on, for good.
+- **While playing, the phone's playhead is behind the engine's position**, by what the sound output
+  still holds (96 to 183 ms on the test phone). It is drawn where the sound is
+  (`PhoneEditor.PlayheadSeconds`), and Pause drops the output's queue and puts the engine back on
+  that frame. Do not "simplify" it to the engine's position: a cut made where it stopped would land
+  late by that much.
+- **A phone project runs at its song's own rate**, not the phone's: Android converts on the way out.
+- **The snap radius is wider on the phone, by a scaled zoom handed to Core** (`PhoneEditor.SnapFor`).
+  `SnapSettings.RadiusPixels` is still the desktop's ten.
+- **`scripts/verify-exe.ps1` refuses the desktop exe after any file under `src\` changes, the
+  phone's included.** That is its rule about stale exes. Publish again, then run it.
+- **The APK is always built from clean** (`scripts/android/build-apk.ps1`). A build on top of
+  another can keep the old table of entry points; the app then dies at start with *No
+  implementation found for … n_onCreate* and the build says nothing.
+- **The hidden test phone is an emulator with no window and no sound, on ports 5600/5601, with its
+  own adb server on 5038.** Another project of his keeps its own Android tools and its own
+  emulator on adb's defaults (server 5037, emulator-5554), and its scripts address "the one
+  emulator". Never touch that folder, that emulator or that server; never run an adb command
+  against 5037; `phone-start.ps1` checks the two cannot see each other.
+- **The scripts in `scripts/android` are plain ASCII.** Windows PowerShell reads a script with no
+  byte-order mark as ANSI, and a "…" in a string then matches nothing, silently.
+- **The signing key and its password file are in the tools folder, under `signing\`.** Never in
+  git, never printed. Every APK is signed with it; without it an update cannot install over the
+  last one.
+
+To prove a change to the phone app, on top of `dotnet test` (both test projects; 0 failed, 0 skipped):
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts/android/build-apk.ps1          # signed, verified, no user folder inside
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-start.ps1
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-run.ps1 -SelfCheck   # VERDICT PASS
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-check.ps1        # every check, through real touches
+```
+
+A change to Engine or Core needs the desktop's gates as well. Still unproven about the phone app,
+and to be said so:
+
+- **Nobody has heard it.** The test phone has no sound hardware; every claim is a measurement.
+- **It had not run on his phone** when this was written (2026-12-02). The test phone is an Intel
+  emulator; his phone's processor is ARM.
+- **OneDrive's side of the file picker**, the two-finger zoom on a device, a real song's MP3 or
+  M4A, a long file, Bluetooth, and how any gesture feels.
+
 ## Working with Daniel
 
 - Lead with the answer; he skims. No internal vocabulary.
@@ -376,4 +441,4 @@ Nothing is attributed to Daniel unless quoted verbatim with a date. Keep that ru
 - Prefer deciding on a stated default over stopping to ask.
 - A status question wants a status answer, not an audit.
 
-*Revised 2026-11-02.*
+*Revised 2026-12-02.*

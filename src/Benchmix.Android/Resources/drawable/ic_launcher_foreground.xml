@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A waveform cut in two, with the crossfade's X at the join. Drawn inside the middle 66 of 108,
+     which is what every launcher's mask leaves visible. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp" android:height="108dp"
+        android:viewportWidth="108" android:viewportHeight="108">
+  <!-- left clip -->
+  <path android:fillColor="#3E7BFA" android:pathData="M27,48h4v12h-4z M33,42h4v24h-4z M39,36h4v36h-4z M45,44h4v20h-4z" />
+  <!-- right clip -->
+  <path android:fillColor="#3E7BFA" android:pathData="M59,40h4v28h-4z M65,34h4v40h-4z M71,43h4v22h-4z M77,49h4v10h-4z" />
+  <!-- the X at the join -->
+  <path android:strokeColor="#F5C518" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M50.5,45 L57.5,63 M57.5,45 L50.5,63" />
+</vector>

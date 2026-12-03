@@ -522,3 +522,12 @@ releases/
 CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
+
+# Benchmix for Android (2026-12-02): built packages, native libraries, and the signing key and
+# its password, which live outside the repository in any case
+*.apk
+*.aab
+*.so
+*.keystore
+*.jks
+*.keystore.pass

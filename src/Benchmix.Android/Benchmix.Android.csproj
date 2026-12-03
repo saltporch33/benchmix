@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Benchmix for Android (2026-12-02): a cut-and-splice editor for one song at a time.
+
+    It is NOT in Benchmix.slnx. The desktop's .NET SDK has no Android workload, so `dotnet test`
+    and the desktop build must never have to look at this project. It is built with the private
+    SDK that scripts/android/setup-tools.ps1 installs, by scripts/android/build-apk.ps1.
+
+    The engine and the editing code are the desktop's own files, compiled here by link:
+      src/Benchmix.Engine   minus *.Windows.cs, the stem splitter and the tag writer
+      src/Benchmix.Core     minus *.Windows.cs
+      src/Benchmix.Mobile   the phone's editing logic, which the desktop tests also run
+    The Windows-only halves they leave out are supplied by this project's Platform\ folder.
+
+    No namespace here may be called Benchmix.Android: inside Benchmix.* that would hide the
+    platform's own Android namespace from every linked file. This project's code is Benchmix.Phone.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Benchmix.Phone</RootNamespace>
+    <AssemblyName>Benchmix.Phone</AssemblyName>
+    <ApplicationId>io.github.saltporch33.benchmix</ApplicationId>
+    <ApplicationTitle>Benchmix</ApplicationTitle>
+    <!-- Both set by build-apk.ps1 for a build that is handed over; these are a developer build's. -->
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.0.0-dev</ApplicationDisplayVersion>
+    <!-- arm64 is the phone; x64 is the hidden test phone on the PC. One APK holds both, so the
+         file that was checked is the file that is installed. -->
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The project file is written with System.Text.Json by reflection, as on the desktop. Full
+         trimming would strip the model's properties out from under it, in Release builds only. -->
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Everything compiled ahead of time, so nothing is compiled on the sound thread the first
+         time a song plays. -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- An error from .NET is shown to the person holding the phone: keep its words, not the resource key they are filed under. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <NoWarn>$(NoWarn);CS1591;CA1416;CA1422</NoWarn>
+  </PropertyGroup>
+
+  <!-- The linked files see the usings they see on the desktop, and no others. -->
+  <ItemGroup>
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Android.OS.Bundle" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Benchmix.Engine\**\*.cs"
+             Exclude="..\Benchmix.Engine\**\*.Windows.cs;..\Benchmix.Engine\Stems\**;..\Benchmix.Engine\Analysis\TagWriter.cs;..\Benchmix.Engine\bin\**;..\Benchmix.Engine\obj\**"
+             LinkBase="Shared\Engine" />
+    <Compile Include="..\Benchmix.Core\**\*.cs"
+             Exclude="..\Benchmix.Core\**\*.Windows.cs;..\Benchmix.Core\bin\**;..\Benchmix.Core\obj\**"
+             LinkBase="Shared\Core" />
+    <Compile Include="..\Benchmix.Mobile\**\*.cs"
+             Exclude="..\Benchmix.Mobile\bin\**;..\Benchmix.Mobile\obj\**"
+             LinkBase="Shared\Mobile" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The one package the shared code needs here: wave formats, the WAV reader and writer, the
+         load-time resampler and the FFT. Portable and MIT. NAudio.Wasapi, the stretcher, ONNX
+         Runtime and TagLib stay out. -->
+    <PackageReference Include="NAudio.Core" Version="3.1.0" />
+  </ItemGroup>
+</Project>

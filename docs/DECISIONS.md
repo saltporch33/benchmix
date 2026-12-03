@@ -981,3 +981,32 @@ answered by defaults he can overturn.
 | **TagLib# does the writing, on a copy, checked before it takes the file's place**: the values read back by the app's own reader, every tag the file had still there, the music byte for byte the same (`TagWriter.Music`); `File.Replace` in one step; anything wrong and the file is as it was. | ID3v2 by hand means rewriting the tag block around Serato's GEOB frames in two versions of the format; one wrong size and his library is damaged. TagLib# is the standard library for exactly this, and the checks mean even its mistake could not reach the file. |
 | **Not an undo step**, and the status says so. | The file itself changed; an undo that cannot change it back would lie. |
 | **Latin-1, forced.** | Digits, letters, `#` and `b` fit; every reader takes it, and a 2.3 tag never gets UTF-16 for them. |
+
+## 2026-12-02 — Benchmix for Android: a cut-and-splice editor for the phone
+
+Daniel, 2026-12-02, verbatim: *"I've got an android device, but later can port it to ios"*, to
+*"process songs sitting on my couch"*; *"I don't need any features for actually mixing multiple
+songs together, i'd do that on my computer - no need for key change, bpm change, etc."*; and *"it
+can basically just be a standalone app, no need to sync to projects within the benchmix desktop
+app."* On export: *"MP3 please"*. He approved the plan the same day: four milestones, a stop after
+each for his report. `docs/ANDROID.md` describes what was built; this is why it is built that way.
+
+| Decision | Why |
+| --- | --- |
+| **C# on .NET for Android, the desktop's Engine and Core underneath.** Not a rewrite, not MAUI. | Split, delete, move with snapping, the butt-join crossfade, loops, copy and paste of one or several sections, mute and solo, the audible-only render, undo, autosave and versions were all in Core and Engine already. A second implementation of any of them would be a second set of rules about what a join is. The timeline is one hand-drawn view, as on the desktop; MAUI's layout and gesture layers would only be in the way of it. |
+| **The desktop's project files do not change; the Android app links the source files.** `src/Benchmix.Android` is not in `Benchmix.slnx`. | The desktop's SDK is in Program Files and has no Android workload; adding one puts a Windows admin prompt on screen. A second target framework in Engine or Core would stop `dotnet test` building for him. Linked files cost the desktop nothing. |
+| **Windows-only code moved, unchanged, into `*.Windows.cs` files**; five classes became `partial`. | The smallest change that lets a second platform leave those lines out. Proven on the desktop by `dotnet test`, `verify-exe.ps1`, and eleven render and decode hashes that are the same before and after. |
+| **The stretcher is a stand-in on the phone that throws if it is ever used.** `TrackVoice.cs` is untouched. | The phone changes neither tempo nor pitch, so the stretcher is never built (`IsUnprocessed`); its package has no Android library. Throwing beats playing the wrong sound if that ever stops being true. |
+| **A private .NET SDK, JDK and Android SDK in one folder outside the repository.** | No admin prompt, nothing added to Windows or PATH, and the desktop's builds keep the SDK they have always used. Deleting the folder removes all of it. |
+| **Its own tools folder and its own hidden emulator, on ports and an adb server no other project uses.** | Another project of his has an Android emulator on adb's defaults, and its scripts address "the one emulator". A second one they could see would break them. `phone-start.ps1` checks the two are apart from the outside, and stops its own if they are not. |
+| **A clip moves only after a press and hold.** A plain drag scrolls. | On the desktop a drag moves a section, and the wheel scrolls. A phone has one finger for both. A clip moved by a scroll would also trim whatever it landed on, for good. |
+| **Buttons for what the desktop does with Ctrl, right-click and the wheel**: Split, Delete, Snap, Fit; later Select, Loop, Mark. | The desktop's modes are already toolbar buttons he knows. Snap off is the phone's "hold Ctrl". |
+| **A wider snap for a finger (14 dp), made by scaling the zoom handed to Core.** `SnapSettings` is untouched. | A fingertip hides what it is aiming at. Core's radius is a constant ten of whatever unit it is given; giving it a scaled zoom changes nothing for the desktop. |
+| **The project runs at its first song's own rate; Android converts on the way to the speaker.** | Every position is a frame count at one rate, as on the desktop. The song is never resampled to be edited, and an export is the song's own samples. |
+| **The playhead is drawn where the sound is, and Pause stops there.** The output's queue is dropped at Pause and at Play. | A phone's output holds 100–200 ms; the desktop's holds 30 and ignores it. Drawn at the engine's position the playhead would run ahead of what he hears, and a cut made "where it stopped" would land late by that much. |
+| **A song is copied into the app when it is opened.** | A file picked through Android's file picker is lent once. The copy lets the project open again, offline, and keeps the original out of reach: nothing touches his music files. |
+| **No permissions at all, and so no network.** OneDrive is reached through Android's own file picker. | He asked for file management via OneDrive, not a OneDrive sign-in inside the app. The picker shows OneDrive beside the phone's storage and hands over exactly the file chosen. |
+| **Adding a song runs no tempo or key analysis.** `PhoneEditor.AddSongAsync` builds the track itself. | The phone uses neither, and the desktop's analysis decodes the song a second time when it has no tags. |
+| **One APK holds the phone's processor and the test phone's.** | The file that was checked on the hidden phone is the file that goes on his: the rule the desktop's releases follow. |
+| **Every build is signed with one key kept outside git; every build is from clean.** | The same key is what lets an update install over the last one and keep his projects. From clean because a build on top of another can ship a stale table of entry points and die at start, silently. |
+| **The app carries a self-check.** | Nobody can watch his phone from the PC. The desktop has verification switches; the phone has a screen that measures the same kinds of thing and says PASS or FAIL. It is silent: the one check that plays does so at master zero. |

@@ -1416,6 +1416,107 @@ by hand; whether Serato, djay or Explorer read a TBPM or TKEY Benchmix wrote is 
 spec is followed, that is all); the app's reader takes ID3v2.4 frame sizes as 2.3's, so in a 2.4
 file with a large frame before TBPM a value might be missed — an older limitation, not changed here.
 
+## 2026-12-02 — Benchmix for Android, milestone 1
+
+Three kinds of evidence, kept apart: the desktop was not changed by it; the phone's logic is right
+against the desktop's engine; the app does what it should on a test phone. None of it is someone
+listening, and none of it is his phone. `docs/ANDROID.md` says what the app is.
+
+**The desktop, after the Windows-only code moved into `*.Windows.cs` files.**
+
+- `dotnet test`: 515 passed, 0 failed, 0 skipped, as before the change.
+- `scripts/verify-exe.ps1` on the published exe: every run passed and stayed out of the way
+  (`--gesturetest` 387 checks, `--buttontest` 127).
+- Eleven hashes, taken from the engine before the change and again after, all the same: an
+  untouched song to 32-bit float; a project of splits, a hole, a snapped butt join, two repeats, a
+  chosen crossfade, a fade-in and a hot gain through the limiter to 24-bit, and the same to MP3; a
+  soloed track with a longer one muted to 16-bit; a stretched and pitched track with a LINK track;
+  a 44.1 kHz mix to MP3; and the decoders — a WAV as it is, a WAV resampled at load, an MP3 at two
+  rates, the peak envelope. Two runs before the change gave the same eleven, so a difference
+  afterwards would have been the change.
+
+**The phone's logic, on the PC.** `tests/Benchmix.Mobile.Tests`, 50 tests, 0 failed, 0 skipped,
+against the desktop's engine. Positions are compared in whole frames with `==`.
+
+| Test | What it pins down |
+| --- | --- |
+| `A_dragged_clip_snaps_onto_the_end_of_the_one_before_and_that_join_is_crossfaded` | The snapped clip starts on the very frame the first ends on, and the engine's own rule calls it a join to crossfade. |
+| `A_clip_dropped_onto_another_trims_what_it_covered_for_good` | Dragged off again, the covered half second stays gone; two Undos bring it back. |
+| `Delete_leaves_the_gap_and_moves_nothing` | The clip after a deleted one starts on the same frame as before. |
+| `Autosave_waits_two_seconds_after_an_edit_and_never_runs_while_a_clip_is_held` | Not on disk at 1.9 s, on disk at 2.0 s, and not at all while a clip is in the hand. |
+| `Pause_stops_on_what_was_heard_drops_what_was_queued_and_keeps_where_play_started` | With an output 100 ms behind, Pause leaves the engine on the heard frame, and ↩ still returns to where play started. |
+| `Export_writes_what_can_be_heard_ends_two_seconds_after_it_and_puts_the_playhead_back` | And untouched, limiter off, the file is the song, every sample `==`. |
+| `A_finger_dragged_along_the_track_scrolls_and_moves_no_clip` | A scroll leaves the clips where they were and no undo step behind. |
+| `Press_and_hold_picks_a_clip_up_the_finger_carries_it_and_lifting_drops_it_snapped` | Not held at 399 ms, held at 400; one tick at the pickup, one at the snap, one at the drop; a butt join after. |
+| `Two_fingers_zoom_about_the_point_between_them` | Twice as far apart is twice the zoom, and the moment between the fingers has not moved. |
+| `With_a_sound_output_the_timing_check_runs_and_fails_one_that_does_not_keep_time` | The self-check's timing measure fails an output nobody pulls from. Its other measures each have a test that plants a fault: a ramp one frame late, one altered sample, a cut with no crossfade. |
+
+**The app, on the hidden test phone**: an Android 16 emulator (x86_64), no window, no sound
+hardware. The APK is the one built for his phone as well: both processors are in the one file,
+with the same 32 libraries for each.
+
+Its self-check, `phone-run.ps1 -SelfCheck`, VERDICT PASS:
+
+| Check | Measured |
+| --- | --- |
+| A song comes through unchanged | 132,300 frames decoded, mixed and written; every sample the one that went in |
+| A split left alone changes nothing | cut in three places, the file the same byte for byte |
+| A splice is crossfaded | largest step at the join 0.0282, in the steady tone 0.0282; the cut ends bare would step 0.4473 |
+| It saves by itself and reopens | written two seconds after the edit and not before; reopened with its 2 clips; a version kept |
+| An MP3 decodes as it should | 3.985 s long (4.000 went in), tone from 0.501 s (0.500), level 0.3534 (0.3536), 431.0 Hz |
+| Sound keeps time and pause holds | 0.980× real time over 3.0 s, 0 dropouts, heard 96 ms behind; pause 0 ms from the playhead; ↩ on the frame |
+
+Then `phone-check.ps1`: the song picked in Android's own file picker, the buttons found on screen
+and tapped, the timeline touched with real touch events, 14 checks:
+
+| Check | What happened |
+| --- | --- |
+| Open a song through the file picker | opened at 48000 Hz, 12.000 s, the sound output opened |
+| A tap on the ruler moves the playhead there | tapped at 3.995 s, playhead at 3.995 s |
+| Split cuts at the playhead | clips 0–3.9946 and 3.9946–12; no crossfade at a seam |
+| A tap on a clip selects it | the middle of three, and only it |
+| Delete leaves the gap and moves nothing | clips 0–3.9946 and 6.99898–12, as they were |
+| A finger dragged along the track scrolls and moves no clip | scrolled 2.60 s; clips unchanged; Undo still names the delete |
+| Press and hold carries a clip; dropped near another it snaps and the join is crossfaded | the clip now starts at 3.9946, on the first one's end; "Clip moved to 3.99s, snapped to a clip." |
+| Undo takes the move back and Redo makes it again | back to 6.99898, then to 3.9946 again |
+| The project is saved by itself a moment after the last edit | no unsaved changes |
+| Play runs in real time | 0.99× over 1.6 s |
+| Pause stops and the playhead stays put | 3.476 s, and 3.476 s a second later |
+| The return button goes back to where play started | started at 1.00247 s, back at 1.00248 s (one frame is 0.00002 s) |
+| Stopped without warning and started again, the project is as it was left | the same two clips, the same join |
+| The exported file, pulled back from the phone, is the song with the cut made | 527,790 frames; all 383,482 samples before the join and all 479,618 after the crossfade the song's own; the last 192,000 silence |
+
+The last of them is the strongest thing here: the file the app exported, saved through Android's
+Save box and pulled back to the PC, is the 12-second song with the 3 seconds removed — every
+sample before the join and every sample after the 5 ms crossfade exactly the song's own, then two
+seconds of silence. Inside the crossfade the largest step is 0.1465, where the song itself steps
+0.4199 over the same stretch (it has a click there): the join adds nothing of its own.
+
+**What went wrong on the way, and was caught there.**
+
+- The first build to reach the test phone died at start: *No implementation found for …
+  n_onCreate*. It had been built on top of a build that failed part-way, and kept that build's
+  table of entry points. Every build is from clean now.
+- Error messages showed as resource keys (*UnauthorizedAccess_IODenied_Path*) until the build was
+  told to keep .NET's own words.
+- The editor screen rewrote its labels four times a second whether or not they had changed, so it
+  never came to rest. It showed as Android's screen reader being unable to see the buttons.
+- A waveform drawn between two pixel columns came out pale. Columns are whole pixels now.
+- The play-speed line of `phone-check.ps1` read 0.89× once, while the PC was also running the
+  whole desktop test suite. Run with the PC otherwise quiet it reads 0.99×. An emulated
+  phone's clock is the PC's to give; this line is evidence about the Play button, not about timing.
+
+**Staying out of the way.** The emulator's process has no window (checked: no window handle on
+any of its processes). It and its adb server listen on this PC only (127.0.0.1 and ::1). No
+firewall rule mentions either, which is where a firewall prompt would have left one; adb's network
+discovery, which is what prompts, is switched off for it. Another project's emulator was running
+on adb's default ports throughout; the two never held a connection to each other's ports, checked
+by which process owned which connection.
+
+**Not verified.** Anything by ear. Anything on his phone: its processor, its decoders, its sound
+output, OneDrive's side of the file picker, the two-finger zoom on glass, how a hold and a snap
+feel. `docs/ANDROID.md` lists them.
+
 ## The stretch engine
 
 [Spike 01](SPIKE-01-stretch.md), on this CPU:

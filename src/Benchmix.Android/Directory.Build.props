@@ -1,0 +1,20 @@
+<Project>
+  <!-- The Android app's own build settings. MSBuild takes the nearest Directory.Build.props, so the
+       desktop's (at the repository root) does not apply here, and nothing here applies to it. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- A short folder. An Android build nests deeper than Windows' 260 characters allow from most
+         starting points; scripts/android/build-apk.ps1 sets BENCHMIX_ANDROID_OUT to one. -->
+    <ArtifactsPath Condition="'$(BENCHMIX_ANDROID_OUT)' != ''">$(BENCHMIX_ANDROID_OUT)</ArtifactsPath>
+    <ArtifactsPath Condition="'$(ArtifactsPath)' == ''">$(LOCALAPPDATA)\Benchmix.build\android\</ArtifactsPath>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <!-- As for the desktop's release exe: keep this machine's folders out of what the compiler writes
+       into the assemblies. scripts/android/build-apk.ps1 fails an APK that still holds the user folder. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$([MSBuild]::EnsureTrailingSlash('$(ArtifactsPath)'))=/_build/,$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))=/_/</PathMap>
+  </PropertyGroup>
+</Project>
