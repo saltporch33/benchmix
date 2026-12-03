@@ -34,8 +34,13 @@ public sealed class ClipLoadException : Exception
 /// constantly, and every one of those is free from an array and painful from a file. A 4-minute
 /// stereo track at 48 kHz costs ~92 MB, so a typical 2-6 track mashup sits comfortably inside
 /// this machine's 32 GB. <see cref="EstimateMemoryBytes"/> lets the UI warn before it bites.
+/// <para>
+/// Opening the file is the one part that differs by platform (2026-12-02): on Windows it is in
+/// <c>AudioClip.Windows.cs</c>, as it always was; the phone's build supplies its own. Everything
+/// after the file is open — folding to stereo, converting the rate, collecting — is this one code.
+/// </para>
 /// </summary>
-public sealed class AudioClip
+public sealed partial class AudioClip
 {
     private AudioClip(string path, float[] samples, int sampleRate, int channels)
     {
@@ -98,13 +103,7 @@ public sealed class AudioClip
         WaveStream reader;
         try
         {
-            reader = string.Equals(Path.GetExtension(path), ".wav", StringComparison.OrdinalIgnoreCase)
-                ? new WaveFileReader(path)
-                : new MediaFoundationReader(path, new MediaFoundationReader.MediaFoundationReaderSettings
-                {
-                    RequestFloatOutput = true,
-                    SingleReaderObject = true,
-                });
+            reader = OpenReader(path);
         }
         catch (Exception ex)
         {
@@ -142,6 +141,12 @@ public sealed class AudioClip
         }
         finally { reader.Dispose(); }
     }
+
+    /// <summary>
+    /// Opens a file for decoding: the platform's own decoder, as a stream <see cref="Load"/> reads
+    /// to the end. Throws when the file cannot be decoded.
+    /// </summary>
+    private static partial WaveStream OpenReader(string path);
 
     /// <summary>Builds a clip directly from samples — used by tests and by stem separation.</summary>
     public static AudioClip FromSamples(string name, float[] interleavedStereo, int sampleRate)

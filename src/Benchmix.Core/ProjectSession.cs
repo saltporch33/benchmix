@@ -2,7 +2,6 @@ using Benchmix.Core.Model;
 using Benchmix.Core.Persistence;
 using Benchmix.Engine.Analysis;
 using Benchmix.Engine.Audio;
-using Benchmix.Engine.Stems;
 
 namespace Benchmix.Core;
 
@@ -14,8 +13,12 @@ namespace Benchmix.Core;
 /// The model is the truth and the voices follow it. Nothing reads state back out of the audio
 /// engine, so there is exactly one place a value can live and saving can never miss a change
 /// someone made directly to a voice.
+/// <para>
+/// Splitting a track into stems is in <c>ProjectSession.Windows.cs</c> (2026-12-02): the phone's
+/// build has no stem splitter and leaves that file out.
+/// </para>
 /// </summary>
-public sealed class ProjectSession : IDisposable
+public sealed partial class ProjectSession : IDisposable
 {
     private readonly Dictionary<Guid, TrackVoice> _voices = new();
     private readonly Dictionary<string, AudioClip> _clips = new(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +54,19 @@ public sealed class ProjectSession : IDisposable
 
         var project = new BenchmixProject { SampleRate = engine.SampleRate };
         return new ProjectSession(engine, project);
+    }
+
+    /// <summary>
+    /// Starts an empty project on a given sound output — the phone's (2026-12-02) — with the mix at
+    /// that output's rate. Like <see cref="CreateEmpty"/> it falls back to an offline engine, at
+    /// <paramref name="offlineRate"/>, when the output cannot be opened.
+    /// </summary>
+    public static ProjectSession CreateOn(IOutputDevices devices, int offlineRate = 48000)
+    {
+        PlaybackEngine engine;
+        try { engine = PlaybackEngine.Open(devices); }
+        catch { engine = PlaybackEngine.OpenOffline(offlineRate); }
+        return new ProjectSession(engine, new BenchmixProject { SampleRate = engine.SampleRate });
     }
 
     /// <summary>An engine-only session with no audio device, for tests and headless rendering.</summary>
@@ -380,63 +396,6 @@ public sealed class ProjectSession : IDisposable
         Apply(track);
         return result;
     }
-
-    /// <summary>Where separated stems are written, so they behave like any other source file.</summary>
-    public static string StemDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Benchmix", "stems");
-
-    /// <summary>
-    /// Splits a track into vocals and instrumental and adds both as new tracks, inheriting the
-    /// original's tempo, key, position and speed so they line up with it immediately.
-    ///
-    /// The stems are written to disk as WAVs rather than held only in memory: that way a saved
-    /// project can reopen them, and they can be dragged into anything else.
-    /// </summary>
-    public async Task<(TrackModel Vocals, TrackModel Instrumental)> SplitStemsAsync(
-        TrackModel source, IProgress<double>? progress = null, CancellationToken cancel = default)
-    {
-        var clip = ClipFor(source) ?? throw new InvalidOperationException("That track's audio is not loaded.");
-
-        var result = await StemSeparator.SeparateAsync(clip, useGpu: true, progress, cancel)
-                                             ;
-
-        string stem = SanitiseFileName(Path.GetFileNameWithoutExtension(source.SourcePath));
-        var vocalsPath = Path.Combine(StemDirectory, $"{stem} - vocals.wav");
-        var instPath = Path.Combine(StemDirectory, $"{stem} - instrumental.wav");
-
-        await Task.Run(() =>
-        {
-            result.Primary.SaveWav(vocalsPath);
-            result.Secondary.SaveWav(instPath);
-        }, cancel);
-        SourceRelinker.Remember(Project, vocalsPath);
-        SourceRelinker.Remember(Project, instPath);
-
-        var vocals = AddSeparatedTrack(source, vocalsPath, $"{source.Name} — vocals", "#E93D82");
-        var instrumental = AddSeparatedTrack(source, instPath, $"{source.Name} — instrumental", "#12A594");
-
-        // The stems are already decoded; reuse them rather than reading the WAVs back.
-        _clips[vocalsPath] = AudioClip.FromSamples(vocalsPath, result.Primary.Samples, clip.SampleRate);
-        _clips[instPath] = AudioClip.FromSamples(instPath, result.Secondary.Samples, clip.SampleRate);
-        _clips[vocalsPath].EnsurePeaks();
-        _clips[instPath].EnsurePeaks();
-
-        EnsureVoice(vocals);
-        EnsureVoice(instrumental);
-
-        // The original is muted rather than removed: the stems replace it in the mix, but keeping
-        // it means one click undoes the whole idea if the separation is not good enough.
-        source.Muted = true;
-        ApplyAll();
-
-        TrackLoaded?.Invoke(this, vocals);
-        TrackLoaded?.Invoke(this, instrumental);
-        LastStemResult = result;
-        return (vocals, instrumental);
-    }
-
-    /// <summary>Details of the most recent separation, for the UI to report.</summary>
-    public StemResult? LastStemResult { get; private set; }
 
     /// <summary>
     /// The tempo map a track's voice plays: from its origin, in engine frames, at speeds the engine

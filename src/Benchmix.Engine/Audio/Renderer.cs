@@ -1,4 +1,3 @@
-using NAudio.MediaFoundation;
 using NAudio.Wave;
 
 namespace Benchmix.Engine.Audio;
@@ -58,8 +57,12 @@ public sealed record RenderResult(string Path, long Frames, double Seconds, floa
 /// decoder every song comes in through, so nothing new is loaded — as 16-bit PCM with the WAV's
 /// dither (<see cref="Dither16"/>, one function for both), at 320 kbps.
 /// </para>
+/// <para>
+/// The MP3 encoder is the one part that differs by platform (2026-12-02): Windows' is in
+/// <c>Renderer.Windows.cs</c>, unchanged. What it is fed, and everything about a WAV, is this code.
+/// </para>
 /// </summary>
-public static class Renderer
+public static partial class Renderer
 {
     public const int BlockFrames = 4096;
 
@@ -175,36 +178,13 @@ public static class Renderer
     }
 
     /// <summary>
-    /// Windows' MP3 encoder, fed the mix as the WAV loop pulls it: block by block through
+    /// The platform's MP3 encoder, fed the mix as the WAV loop pulls it: block by block through
     /// <see cref="GraphSource"/>, dithered to 16 bits by the WAV path's own <see cref="Dither16"/>,
     /// and — at a rate MP3 cannot hold — through the live output's <see cref="DeviceRateConverter"/>
     /// first. Returns the mix frames pulled; what was done on the way is in <paramref name="note"/>.
     /// </summary>
-    private static long RenderMp3(MixGraph graph, string tmp, long total, IProgress<double>? progress,
-                                  CancellationToken cancel, out string? note)
-    {
-        MediaFoundationApi.Startup();          // once per process; a session that opened a song has done it already
-        var source = new GraphSource(graph, total, progress, cancel);
-        ISampleProvider feed = source;
-        int rate = Mp3RateFor(graph.SampleRate);
-        note = null;
-        if (rate != graph.SampleRate)
-        {
-            long frames = (long)Math.Ceiling(total * (double)rate / graph.SampleRate);
-            feed = new FramesOf(new DeviceRateConverter(source, rate), frames);
-            note = $"The MP3 was converted from {graph.SampleRate / 1000.0:0.#} kHz to {rate / 1000.0:0.#} kHz, which MP3 can hold";
-        }
-
-        var pcm = new Pcm16Of(feed);
-        var type = MediaFoundationEncoder.SelectMediaType(AudioSubtypes.MFAudioFormat_MP3, pcm.WaveFormat, Mp3BitRate)
-                   ?? throw new InvalidOperationException($"Windows offers no MP3 encoder for {pcm.WaveFormat.Channels} channels at {rate} Hz.");
-        int kbps = type.AverageBytesPerSecond * 8 / 1000;      // read first: the encoder releases the type with itself
-        using (var encoder = new MediaFoundationEncoder(type)) encoder.Encode(tmp, pcm);
-
-        if (kbps != Mp3BitRate / 1000)
-            note = (note is null ? "" : note + ". ") + $"The encoder offered {kbps} kbps, not {Mp3BitRate / 1000}";
-        return source.Done;
-    }
+    private static partial long RenderMp3(MixGraph graph, string tmp, long total, IProgress<double>? progress,
+                                          CancellationToken cancel, out string? note);
 
     private static void WritePcm24(WaveFileWriter writer, ReadOnlySpan<float> samples)
     {

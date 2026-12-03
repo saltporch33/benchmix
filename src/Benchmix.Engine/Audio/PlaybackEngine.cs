@@ -1,4 +1,3 @@
-using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
@@ -22,8 +21,12 @@ public sealed record OutputDeviceInfo(string Id, string Name, bool IsDefault);
 /// they reconnect. Until then the stream died with the device and only a restart brought sound
 /// back. An output at another rate than the mix is fed through a <see cref="DeviceRateConverter"/>.
 /// </para>
+/// <para>
+/// Which outputs there are is the platform's (2026-12-02): Windows' own, and its device list, are in
+/// <c>PlaybackEngine.Windows.cs</c>. Everything else here is the same code wherever it runs.
+/// </para>
 /// </summary>
-public sealed class PlaybackEngine : IDisposable
+public sealed partial class PlaybackEngine : IDisposable
 {
     private readonly object _gate = new();
     private IWavePlayer? _player;
@@ -118,7 +121,7 @@ public sealed class PlaybackEngine : IDisposable
     /// </summary>
     public static PlaybackEngine Open(IOutputDevices? devices = null)
     {
-        devices ??= new WasapiDevices();
+        devices ??= DefaultDevices();
         var output = devices.Current();
         if (output is null)
         {
@@ -238,20 +241,8 @@ public sealed class PlaybackEngine : IDisposable
         if (lost) PlaybackStoppedUnexpectedly?.Invoke(this, EventArgs.Empty);
     }
 
-    public static IReadOnlyList<OutputDeviceInfo> ListDevices()
-    {
-        var list = new List<OutputDeviceInfo>();
-        try
-        {
-            var en = new MMDeviceEnumerator();
-            string? defaultId = null;
-            try { defaultId = en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia).ID; } catch { }
-            foreach (var d in en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
-                list.Add(new OutputDeviceInfo(d.ID, d.FriendlyName, d.ID == defaultId));
-        }
-        catch { /* no audio hardware is a survivable state for an offline editor */ }
-        return list;
-    }
+    /// <summary>The platform's own sound outputs, for an <see cref="Open"/> that is given none.</summary>
+    private static partial IOutputDevices DefaultDevices();
 
     public void Play()
     {
