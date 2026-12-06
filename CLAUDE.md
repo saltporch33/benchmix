@@ -391,7 +391,7 @@ his Galaxy A54. `docs/ANDROID.md` says how it is built. Four milestones; milesto
 - **A clip moves only after a press and hold; a plain drag scrolls.** Not a missing drag. The same
   finger scrolls, and a clip moved by a scroll would trim what it landed on, for good.
 - **While playing, the phone's playhead is behind the engine's position**, by what the sound output
-  still holds (96 to 183 ms on the test phone). It is drawn where the sound is
+  still holds (96 to 183 ms on the test phone, 224 ms on his A54). It is drawn where the sound is
   (`PhoneEditor.PlayheadSeconds`), and Pause drops the output's queue and puts the engine back on
   that frame. Do not "simplify" it to the engine's position: a cut made where it stopped would land
   late by that much.
@@ -427,8 +427,8 @@ A change to Engine or Core needs the desktop's gates as well. Still unproven abo
 and to be said so:
 
 - **Nobody has heard it.** The test phone has no sound hardware; every claim is a measurement.
-- **It had not run on his phone** when this was written (2026-12-02). The test phone is an Intel
-  emulator; his phone's processor is ARM.
+- **On his phone, only the self-check has been run**: 6 of 6 on 2026-12-05, on its ARM processor
+  and Samsung's decoders. The test phone is an Intel emulator.
 - **OneDrive's side of the file picker**, the two-finger zoom on a device, a real song's MP3 or
   M4A, a long file, Bluetooth, and how any gesture feels.
 

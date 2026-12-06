@@ -214,10 +214,11 @@ The numbers are in `docs/VERIFICATION.md`.
 ## Not proven
 
 - **Nobody has heard anything.** Every claim here is a measurement. The test phone has no sound
-  hardware at all, and the real phone had not run the app when this was written.
-- **The test phone is not the real phone.** It is an emulator with an Intel processor; the phone's
-  is ARM. The engine's hand-offs between threads were written and tested on Intel. The self-check
-  measures playback on whatever it runs on, and anything subtler stays unproven.
+  hardware at all.
+- **On the real phone, only the self-check has been run** (2026-12-05: 6 of 6 on his Galaxy A54,
+  ARM; sound 224 ms behind the engine there). The engine's hand-offs between threads were written
+  and tested on Intel; the self-check measures playback on the phone, and anything subtler stays
+  unproven.
 - **OneDrive's side of the file picker** has not been tried. The picker is Android's; whether
   OneDrive lets a file be saved into it from there is found on the real phone.
 - **The two-finger zoom** is tested as touches on the PC, never on a device: Android's input tool

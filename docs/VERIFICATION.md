@@ -1513,9 +1513,16 @@ discovery, which is what prompts, is switched off for it. Another project's emul
 on adb's default ports throughout; the two never held a connection to each other's ports, checked
 by which process owned which connection.
 
-**Not verified.** Anything by ear. Anything on his phone: its processor, its decoders, its sound
-output, OneDrive's side of the file picker, the two-finger zoom on glass, how a hold and a snap
-feel. `docs/ANDROID.md` lists them.
+**On his phone, 2026-12-05.** He installed the APK on his Galaxy A54 (SM-A546U, Android 16,
+ARM) and ran the self-check: 6 of 6 passed, with the same figures as the test phone for the
+decode, the split, the splice and the save. Samsung's own MP3 decoder gave the same numbers as the
+emulator's (3.985 s, tone from 0.501 s, level 0.3534, 431.0 Hz). Playback ran at 0.995× over 3 s
+with no dropouts, and the sound reached the output 224 ms after the engine. That is longer than
+the test phone's 96 to 183 ms; the playhead allows for whatever it is. Pause held 0 ms from the
+playhead, and the return button landed on the frame.
+
+**Not verified.** Anything by ear. The rest on his phone: OneDrive's side of the file picker, the
+two-finger zoom on glass, a real song, how a hold and a snap feel. `docs/ANDROID.md` lists them.
 
 ## The stretch engine
 
