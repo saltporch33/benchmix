@@ -77,6 +77,11 @@ if ($Quick) { $buildArgs += '-p:RuntimeIdentifiers=android-x64', '-p:RunAOTCompi
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'make-fixtures.ps1')
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
+# LAME's MP3 encoder, built once from its official source with the NDK, packed beside the app.
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build-lame.ps1')
+if ($LASTEXITCODE -ne 0) { exit 1 }
+$buildArgs += "-p:BenchmixLameDir=$(Join-Path $tools 'b\lame')\"
+
 # Always from clean. A build on top of an earlier one can keep the old table of which C# methods
 # Android may call (found 2026-12-02: the app then dies at start with "No implementation found for
 # ... n_onCreate"), and nothing in the build says so.

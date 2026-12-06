@@ -27,6 +27,9 @@ public sealed record ClipVisual(
     Guid Id, int TrackIndex, double StartSeconds, double EndSeconds, long SourceStartFrame, long LengthFrames,
     AudioClip? Audio, bool Selected, bool Muted, double CrossfadeSeconds);
 
+/// <summary>One track as its lane shows it: its name, its M and S, and whether it can be heard.</summary>
+public sealed record TrackVisual(int Index, string Name, bool Muted, bool Soloed, bool Heard);
+
 /// <summary>
 /// The phone's editor (2026-12-02): one project, what is selected in it, the undo history, and when
 /// to save. It is the phone's counterpart of the desktop window's view-model and, like it, changes
@@ -45,10 +48,19 @@ public sealed class PhoneEditor : IDisposable
     /// <summary>How long after the last edit the project is written, as on the desktop.</summary>
     public static readonly TimeSpan AutosaveAfter = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How many tracks a phone project has (2026-12-05, milestone 2): the song's, and one to drag
+    /// clips out onto. His words, 2026-12-02: "I need two audio tracks so I can easily drag splices
+    /// out of the main track for experimentation".
+    /// </summary>
+    public const int TrackLanes = 2;
+
     private readonly UndoStack _undo = new();
     private readonly HashSet<Guid> _selected = new();
     private SectionMove? _move;
     private Guid _moveClipId;
+    private SectionTrim? _trim;
+    private TrackModel? _trimTrack;
     private DateTime _lastEditUtc;
     private bool _disposed;
 
@@ -93,7 +105,11 @@ public sealed class PhoneEditor : IDisposable
     /// <summary>What Undo would take back, or null.</summary>
     public string? UndoLabel => _undo.NextUndoLabel;
 
-    public bool IsMoving => _move is not null;
+    /// <summary>True while a clip is held: carried, or one of its ends dragged. Every other edit waits until it is let go.</summary>
+    public bool IsMoving => _move is not null || _trim is not null;
+
+    /// <summary>True while one end of a clip is being dragged.</summary>
+    public bool IsTrimming => _trim is not null;
 
     // ---------------------------------------------------------------- opening
 
@@ -110,6 +126,7 @@ public sealed class PhoneEditor : IDisposable
         {
             session.Project.Name = Path.GetFileNameWithoutExtension(projectPath);
             await editor.AddSongAsync(songPath, title);
+            editor.EnsureTrackLanes();
             if (!editor.SaveNow()) throw new IOException(editor.Status);
             editor.Status = "";
             return editor;
@@ -132,6 +149,7 @@ public sealed class PhoneEditor : IDisposable
         try
         {
             await session.OpenAsync(project);
+            editor.EnsureTrackLanes();
             editor.Status = loaded.Note ?? "";
             return editor;
         }
@@ -161,6 +179,16 @@ public sealed class PhoneEditor : IDisposable
         }
         if (session.Engine.IsOffline) phone = null;
         return session;
+    }
+
+    /// <summary>
+    /// Gives the project its second track, empty, when it has only the song's: a new project, and
+    /// every project made before milestone 2. It is not an edit — nothing to undo, nothing heard —
+    /// and is written with the next save.
+    /// </summary>
+    private void EnsureTrackLanes()
+    {
+        while (Session.Project.Tracks.Count < TrackLanes) Session.AddEmptyTrack();
     }
 
     /// <summary>
@@ -266,10 +294,17 @@ public sealed class PhoneEditor : IDisposable
         Play();
     }
 
-    /// <summary>↩: stops and goes back to where play last started.</summary>
+    /// <summary>
+    /// ↩: stops and goes back to where play last started. Tapped again when already there, it goes
+    /// to 0:00 (his suggestion, 2026-12-05: "Perhaps a second tap could return to 0:00"). "Already
+    /// there" is where the playhead is, not how quickly the second tap came, so it works at any pace.
+    /// </summary>
     public void ReturnToPlayStart()
     {
-        Session.Engine.Stop();
+        var engine = Session.Engine;
+        bool there = !IsPlaying && engine.PositionFrames == engine.StopReturnFrame;
+        engine.Stop();
+        if (there) engine.Seek(0);
         Output?.DropQueued();
         Changed?.Invoke();
     }
@@ -277,6 +312,13 @@ public sealed class PhoneEditor : IDisposable
     // ---------------------------------------------------------------- what is on the tracks
 
     public int TrackCount => Session.Project.Tracks.Count;
+
+    /// <summary>A track's name, its M and S, and whether it is heard: what its lane's header shows.</summary>
+    public TrackVisual TrackInfo(int trackIndex)
+    {
+        var t = Session.Project.Tracks[trackIndex];
+        return new TrackVisual(trackIndex, t.Name, t.Muted, t.Soloed, Session.IsHeard(t));
+    }
 
     /// <summary>A track's clips as they lie on the timeline, in playing order.</summary>
     public IReadOnlyList<ClipVisual> ClipsOn(int trackIndex)
@@ -380,6 +422,42 @@ public sealed class PhoneEditor : IDisposable
         return After(result);
     }
 
+    /// <summary>
+    /// M on a track's lane: the track is not heard, and an export leaves it out, as on the desktop.
+    /// One undo step.
+    /// </summary>
+    public EditResult ToggleMute(int trackIndex)
+    {
+        if (Refused() is { } no) return no;
+        if (trackIndex < 0 || trackIndex >= TrackCount) return Say(EditResult.No("There is no such track."));
+        var track = Session.Project.Tracks[trackIndex];
+        PushUndo(track.Muted ? $"unmute {track.Name}" : $"mute {track.Name}");
+        track.Muted = !track.Muted;
+        Session.ApplyAll();
+        ActiveTrack = trackIndex;
+        string soloNote = track.Muted && track.Soloed ? " It is soloed too, but a mute wins." : "";
+        return After(new EditResult(true, track.Muted
+            ? $"{track.Name} muted: it is not heard, and an export leaves it out.{soloNote}"
+            : Session.IsHeard(track) ? $"{track.Name} heard again."
+            : $"{track.Name} unmuted, but it stays silent while the other track is soloed."));
+    }
+
+    /// <summary>
+    /// S on a track's lane: only that track is heard, as a plain click on the desktop's S does. S on
+    /// the other track moves the solo there; S again on the soloed one ends it. One undo step.
+    /// </summary>
+    public EditResult ToggleSolo(int trackIndex)
+    {
+        if (Refused() is { } no) return no;
+        if (trackIndex < 0 || trackIndex >= TrackCount) return Say(EditResult.No("There is no such track."));
+        var track = Session.Project.Tracks[trackIndex];
+        PushUndo($"solo {track.Name}");
+        var result = Session.Solo(track, alongside: false);
+        Session.ApplyAll();
+        ActiveTrack = trackIndex;
+        return After(result);
+    }
+
     /// <summary>The limiter on the way out, on unless switched off. One undo step, as on the desktop.</summary>
     public bool LimiterEnabled
     {
@@ -450,6 +528,60 @@ public sealed class PhoneEditor : IDisposable
         Session.Apply(move.Origin);
         if (!ReferenceEquals(move.Origin, move.Current)) Session.Apply(move.Current);
         return After(result);
+    }
+
+    // ---------------------------------------------------------------- trimming a clip by its ends
+
+    /// <summary>
+    /// Takes hold of one end of a clip, to drag it (2026-12-05, milestone 2): its handle, which
+    /// shows on a selected clip. Desktop rules, through the desktop's <see cref="SectionTrim"/>: the
+    /// end snaps to other clips' edges and to the playhead, uncovers no more of the song than there
+    /// is, and stops at the clip beside it rather than eat into it.
+    /// </summary>
+    /// <param name="start">True for the left end, false for the right.</param>
+    public bool BeginTrim(Guid clipId, bool start)
+    {
+        if (IsMoving || Find(clipId) is not { } found) return false;
+        PushUndo(start ? "trim clip start" : "trim clip end");
+        _trim = new SectionTrim(Session, found.Track, found.Clip, start);
+        _trimTrack = found.Track;
+        _selected.Clear();
+        _selected.Add(clipId);
+        ActiveTrack = Session.Project.Tracks.IndexOf(found.Track);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Puts the held end at <paramref name="edgeSeconds"/> on the timeline, snapped as a move snaps.</summary>
+    /// <returns>True when this drag snapped and the one before it did not: the moment to tick.</returns>
+    public bool DragTrimTo(double edgeSeconds, double pixelsPerSecond, double snapRadiusPixels)
+    {
+        if (_trim is null || _trimTrack is null) return false;
+        bool was = SnapLineSeconds is not null;
+        _trim.DragTo(edgeSeconds, SnapFor(pixelsPerSecond, snapRadiusPixels));
+        Session.Apply(_trimTrack);
+        SnapLineSeconds = _trim.SnapLineSeconds;
+        Changed?.Invoke();
+        return SnapLineSeconds is not null && !was;
+    }
+
+    /// <summary>Lets go of the end. The trim is one undo step; a trim that moved nothing leaves none to see.</summary>
+    public EditResult EndTrim()
+    {
+        if (_trim is null) return EditResult.No("Nothing is being trimmed.");
+        string? snapped = _trim.SnappedTo;
+        _trim = null;
+        _trimTrack = null;
+        SnapLineSeconds = null;
+        MarkDirty();
+        return Say(new EditResult(true, snapped is null ? "Clip trimmed." : $"Clip trimmed, snapped to {snapped}."));
+    }
+
+    /// <summary>Lets go of whatever is held, a carried clip or a dragged end, where it is now.</summary>
+    public void LetGo()
+    {
+        if (_move is not null) EndMove();
+        if (_trim is not null) EndTrim();
     }
 
     /// <summary>
@@ -669,6 +801,9 @@ public sealed class PhoneEditor : IDisposable
 public static class PhoneWords
 {
     public static string Of(string message) => message
+        .Replace(" The empty track took its tempo and pitch.", "")        // the phone changes neither
+        .Replace(" Ctrl+click another S to hear that one too.", "")
+        .Replace("click its M", "tap its M")
         .Replace("Sections", "Clips").Replace("sections", "clips")
         .Replace("Section", "Clip").Replace("section", "clip")
         .Replace("Ctrl+Z", "Undo");

@@ -58,9 +58,11 @@ public class SelfCheckTests : IDisposable
         });
         foreach (var l in lines) _out.WriteLine(l.ToString());
 
-        Assert.Equal(6, lines.Count);
-        foreach (var l in lines.Take(5)) Assert.True(l.Outcome == SelfCheck.Outcome.Pass, l.ToString());
-        Assert.Equal(SelfCheck.Outcome.NotRun, lines[5].Outcome);            // no sound output here, and it says so rather than passing
+        Assert.Equal(9, lines.Count);
+        var sound = lines.Single(l => l.Name == "Sound keeps time and pause holds");
+        Assert.Equal(lines[^1], sound);                                      // the one that plays comes last
+        foreach (var l in lines.Where(l => l != sound)) Assert.True(l.Outcome == SelfCheck.Outcome.Pass, l.ToString());
+        Assert.Equal(SelfCheck.Outcome.NotRun, sound.Outcome);               // no sound output here, and it says so rather than passing
         Assert.True(SelfCheck.Passed(lines));
     }
 
@@ -73,12 +75,12 @@ public class SelfCheckTests : IDisposable
             WorkFolder = Path.Combine(_s.Folder, "check"),
             Output = rate => new FakePhone(rate),
         });
-        var timing = lines[5];
+        var timing = lines.Single(l => l.Name == "Sound keeps time and pause holds");
         _out.WriteLine(timing.ToString());
         Assert.Equal(SelfCheck.Outcome.Fail, timing.Outcome);
         Assert.Contains("0.000x real time", timing.Detail);
         Assert.False(SelfCheck.Passed(lines));
-        Assert.Equal(SelfCheck.Outcome.NotRun, lines[4].Outcome);            // no fixture given: not run, not passed
+        Assert.Equal(SelfCheck.Outcome.NotRun, lines.Single(l => l.Name == "An MP3 decodes as it should").Outcome);   // no fixture given: not run, not passed
     }
 
     [Fact]
@@ -125,6 +127,33 @@ public class SelfCheckTests : IDisposable
         float steady = SelfCheck.WorstStep(cut, 2400, 40000);
         Assert.True(atJoin > steady * 1.5f, $"a bare cut stepping {atJoin} was not told from the tone's own {steady}");
         Assert.InRange(steady, 0.027f, 0.029f);                               // 2π × 431 / 48000 × 0.5
+    }
+
+    [Fact]
+    public void The_delay_measure_finds_a_tone_moved_by_a_known_number_of_frames_and_the_residual_sees_a_wrong_one()
+    {
+        const int rate = SelfCheck.Mp3Rate;
+        var pcm = SelfCheck.LongTone(rate, 4);
+        var early = pcm.Select(v => v / 32768f).ToArray();
+        const int moved = 1105;                                                // LAME's own encoder delay, as it happens
+        var late = new float[early.Length + moved * 2];
+        Array.Copy(early, 0, late, moved * 2, early.Length);
+
+        Assert.Equal(moved, SelfCheck.DelayOf(early, late, rate));
+        Assert.True(SelfCheck.ResidualDb(early, late, moved, rate, 3 * rate) < -200, "the same tone, lined up, left something behind");
+        // One frame out, a 431 Hz tone differs by about -21 dB: the measure must see that as wrong.
+        double off = SelfCheck.ResidualDb(early, late, moved + 1, rate, 3 * rate);
+        Assert.True(off > -30, $"a tone a frame out of line measured {off:0.0} dB, which the check would pass");
+    }
+
+    [Fact]
+    public void The_silence_measure_sees_one_sample_that_is_not_silent()
+    {
+        var x = new float[96_000];
+        Assert.Equal(0f, SelfCheck.Loudest(x, 0, 48_000));
+        x[2 * 30_000 + 1] = 1e-6f;                                               // the right channel, at frame 30,000
+        Assert.Equal(1e-6f, SelfCheck.Loudest(x, 0, 48_000));
+        Assert.Equal(0f, SelfCheck.Loudest(x, 30_001, 48_000));
     }
 
     [Fact]

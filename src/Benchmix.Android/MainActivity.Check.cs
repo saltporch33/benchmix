@@ -20,7 +20,7 @@ public partial class MainActivity
         _checking = true;
         _editor?.Pause();
 
-        var text = new TextView(this) { Text = "Checking, without a sound. About ten seconds.\n" };
+        var text = new TextView(this) { Text = "Checking, without a sound. About half a minute.\n" };
         text.SetTextColor(Ui.Text);
         text.SetTextSize(ComplexUnitType.Sp, 13);
         text.Typeface = Typeface.Monospace;
@@ -48,17 +48,23 @@ public partial class MainActivity
             Directory.CreateDirectory(work);
             string? fixture = await Task.Run(() => CopyAsset("selfcheck-tone.mp3", work));
 
-            lines = await SelfCheck.RunAsync(new SelfCheck.Options
+            void Show(SelfCheck.Line line)
+            {
+                Log.Info(LogTag, line.ToString());
+                RunOnUiThread(() => text.Append("\n" + line + "\n"));
+            }
+            var all = (await SelfCheck.RunAsync(new SelfCheck.Options
             {
                 WorkFolder = work,
                 Output = rate => new AndroidOutput(rate),
                 Mp3Fixture = fixture,
-                OnLine = line =>
-                {
-                    Log.Info(LogTag, line.ToString());
-                    RunOnUiThread(() => text.Append("\n" + line + "\n"));
-                },
-            });
+                DecodedCopyOf = DecodedCopy.PathFor,
+                OnLine = Show,
+            })).ToList();
+            var handed = await Task.Run(HandOverCheck);
+            Show(handed);
+            all.Add(handed);
+            lines = all;
             try { Directory.Delete(work, true); } catch { }
         }
         catch (Exception ex)
@@ -76,6 +82,59 @@ public partial class MainActivity
         Log.Info(LogTag, $"{verdict} ({lines.Count(l => l.Outcome == SelfCheck.Outcome.Pass)} passed, "
                        + $"{lines.Count(l => l.Outcome == SelfCheck.Outcome.Fail)} failed, {lines.Count(l => l.Outcome == SelfCheck.Outcome.NotRun)} not run) on {device}");
         _checking = false;
+    }
+
+    /// <summary>
+    /// The way an export reaches another app (2026-12-05): a file put where exports go is read back
+    /// through the address another app is given, its name and size as that app is told them. This
+    /// reads it from inside the app; that the OneDrive app takes it is not something the phone can
+    /// check by itself.
+    /// </summary>
+    private SelfCheck.Line HandOverCheck()
+    {
+        const string name = "Benchmix self-check (handover).wav";
+        string folder = ExportProvider.FolderOf(this);
+        string path = System.IO.Path.Combine(folder, name);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var bytes = new byte[70_001];
+            new Random(431).NextBytes(bytes);
+            File.WriteAllBytes(path, bytes);
+            var uri = ExportProvider.UriFor(name);
+
+            byte[] back;
+            using (var input = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("nothing came back for the export's address"))
+            using (var copy = new MemoryStream())
+            {
+                input.CopyTo(copy);
+                back = copy.ToArray();
+            }
+            string? shownName = null;
+            long shownSize = -1;
+            using (var cursor = ContentResolver!.Query(uri, null, null, null, null))
+            {
+                if (cursor is not null && cursor.MoveToFirst())
+                {
+                    shownName = cursor.GetString(cursor.GetColumnIndex(Android.Provider.IOpenableColumns.DisplayName));
+                    shownSize = cursor.GetLong(cursor.GetColumnIndex(Android.Provider.IOpenableColumns.Size));
+                }
+            }
+            string? type = ContentResolver!.GetType(uri);
+            bool same = back.AsSpan().SequenceEqual(bytes);
+            bool ok = same && shownName == name && shownSize == bytes.Length && type == "audio/wav";
+            return new SelfCheck.Line("An export can be handed to another app", ok ? SelfCheck.Outcome.Pass : SelfCheck.Outcome.Fail,
+                $"{back.Length:N0} bytes read back through its address, {(same ? "every one the same" : "and they DIFFER")}; "
+              + $"named \"{shownName}\", {shownSize:N0} bytes, {type}");
+        }
+        catch (Exception ex)
+        {
+            return new SelfCheck.Line("An export can be handed to another app", SelfCheck.Outcome.Fail, $"{ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            try { File.Delete(path); } catch { }
+        }
     }
 
     /// <summary>A file that ships inside the app, copied out to where a path can reach it. Null when the build left it out.</summary>

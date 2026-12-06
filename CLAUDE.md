@@ -371,8 +371,9 @@ Nothing is attributed to Daniel unless quoted verbatim with a date. Keep that ru
 ## The phone app
 
 Benchmix for Android (2026-12-02): a cut-and-splice editor for one song at a time, standalone, for
-his Galaxy A54. `docs/ANDROID.md` says how it is built. Four milestones; milestone 1 is built.
-**After each milestone, stop and wait for his report before starting the next.**
+his Galaxy A54. `docs/ANDROID.md` says how it is built. Four milestones; 1 and 2 are built (2 on
+2026-12-05, with the fixes from his report on 1). **After each milestone, stop and wait for his
+report before starting the next.**
 
 - **Engine and Core have files named `*.Windows.cs`.** They are the Windows halves of partial
   classes (`AudioClip`, `PlaybackEngine`, `Renderer`, `ProjectSession`, and `WasapiDevices` whole),
@@ -396,6 +397,32 @@ his Galaxy A54. `docs/ANDROID.md` says how it is built. Four milestones; milesto
   that frame. Do not "simplify" it to the engine's position: a cut made where it stopped would land
   late by that much.
 - **A phone project runs at its song's own rate**, not the phone's: Android converts on the way out.
+- **A phone project always has two tracks**: the song's and an empty "Track 2" (his item 8). One
+  made before milestone 2 gets the second when opened, with no undo step. S is the desktop's plain
+  click (only that track): there is no Ctrl.
+- **`<song>.decoded.wav` beside a song in a phone project is not a stray file.** It is the decoder's
+  own output, written the first time the song opens and read every time after
+  (`Platform/DecodedCopy`); without it a project took about twenty seconds to reopen (his report,
+  2026-12-05). It is ignored when older than the song, and a decode that came back short is never
+  kept. Do not "clean it up".
+- **An MP3 goes to Android's decoder 48 frames to a packet**, after a try on the file itself
+  (`MediaCodecStream.TakesSeveralFrames`: the first twelve frames fed one a packet and all in one
+  must give the same sound; a fixed bar was wrong, as a decoder holds back a different amount at
+  the start of different files). One frame a packet is a round trip to the decoder's
+  process every 26 ms of song: 7 times real time on the test phone, about 12 on his. Do not
+  "simplify" it back, and do not drop the try: a decoder that took only a packet's first frame
+  would silently lose most of the song. Other formats stay one access unit a packet.
+- **An export leaves the phone by being sent, not saved** (2026-12-05: OneDrive never showed in
+  Android's Save box; its app only takes files sent to it). After an export the app offers
+  OneDrive, any other app, or the Save box. Another app reads it through `ExportProvider`, which
+  is not exported and serves only the newest export, read-only. Still no permissions, no network.
+- **LAME is in the APK as its own library** (`libmp3lame.so`, 3.100, LGPL), built from the
+  official source by `scripts/android/build-lame.ps1`, never in git. It is fed float; the
+  desktop's Windows encoder is fed 16-bit with dither. Android's decoder drops LAME's padding
+  (0 ms late, 0 ms longer); Windows' does not.
+- **While playing, the view turns a page at the right edge and otherwise leaves a scroll alone**
+  (`Viewport.Follow`). A second ↩ goes to 0:00 when the playhead is already where play started:
+  where it is, not how fast the tap came.
 - **The snap radius is wider on the phone, by a scaled zoom handed to Core** (`PhoneEditor.SnapFor`).
   `SnapSettings.RadiusPixels` is still the desktop's ten.
 - **`scripts/verify-exe.ps1` refuses the desktop exe after any file under `src\` changes, the
@@ -427,10 +454,13 @@ A change to Engine or Core needs the desktop's gates as well. Still unproven abo
 and to be said so:
 
 - **Nobody has heard it.** The test phone has no sound hardware; every claim is a measurement.
-- **On his phone, only the self-check has been run**: 6 of 6 on 2026-12-05, on its ARM processor
-  and Samsung's decoders. The test phone is an Intel emulator.
-- **OneDrive's side of the file picker**, the two-finger zoom on a device, a real song's MP3 or
-  M4A, a long file, Bluetooth, and how any gesture feels.
+- **Milestone 1 went through his test on his phone** (2026-12-05); **milestone 2 has not been on
+  it.** Whether his MP3 decoder takes many frames a packet, and what an export sent to the OneDrive
+  app does, are found there. The test phone is an Intel emulator with no OneDrive.
+- The two-finger zoom on a device, a long file, Bluetooth, and how any gesture feels.
+- **The test phone's playback clock ran slow on 2026-12-05** (0.75 to 0.83 times real time, the
+  milestone 1 APK as much as the new one; 0.98 on 2026-12-02). Its timing lines prove nothing that
+  day; his phone's own self-check does.
 
 ## Working with Daniel
 
@@ -441,4 +471,4 @@ and to be said so:
 - Prefer deciding on a stated default over stopping to ask.
 - A status question wants a status answer, not an audit.
 
-*Revised 2026-12-02.*
+*Revised 2026-12-05.*

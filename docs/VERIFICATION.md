@@ -1524,6 +1524,134 @@ playhead, and the return button landed on the frame.
 **Not verified.** Anything by ear. The rest on his phone: OneDrive's side of the file picker, the
 two-finger zoom on glass, a real song, how a hold and a snap feel. `docs/ANDROID.md` lists them.
 
+## 2026-12-05 — Benchmix for Android, milestone 2, and the fixes from his report
+
+He ran milestone 1's step-by-step test on his phone on 2026-12-05 and asked for its fixes to come
+with milestone 2. This is milestone 2's evidence, kept apart as before. `docs/ANDROID.md` says what
+was built and `docs/DECISIONS.md` why.
+
+**The desktop.** No file in Engine or Core changed. `dotnet test`: 515 + 66 passed, 0 failed, 0 skipped, on the final source. The desktop's
+command-line tool gained `decode`, used only to measure a phone's MP3 on the PC; the desktop app
+is untouched, so `verify-exe.ps1` had nothing new to prove.
+
+**The phone's logic, on the PC.** `tests/Benchmix.Mobile.Tests`, 66 tests, 0 failed, 0 skipped; 16
+of them new:
+
+| Test | What it pins down |
+| --- | --- |
+| `A_new_project_has_a_second_empty_track_and_one_made_before_milestone_2_gets_it_when_opened` | Two tracks from the start; a one-track project file opens with two, and no undo step. |
+| `A_clip_held_and_carried_onto_track_2_lands_there_on_the_same_frames_and_undo_brings_it_back` | Carried straight down, the clip's start and end frames are the same, `==`. |
+| `M_on_a_lane_mutes_its_track_in_the_engine_and_in_an_export_and_is_one_undo_step` | Through the M button: the engine's voice is muted, an export has nothing to hear, one undo step; a finger that slides off changes nothing. |
+| `S_hears_only_its_track_S_on_the_other_moves_the_solo_and_S_again_ends_it` | Through the S buttons; no "Ctrl" in what the status line says. |
+| `An_export_with_the_second_track_muted_ends_where_the_first_does` | 2 s of track 1 and the 2 s tail, frame for frame; "Left out: Track 2 (muted)". |
+| `A_selected_clips_handle_dragged_trims_that_end_and_a_tap_on_it_is_still_a_tap` | The start lands on the frame the finger took it to, the audio stays where it was in time, one undo step; a tap on a handle trims nothing. |
+| `A_trimmed_end_snaps_to_the_playhead_and_stops_at_the_clip_beside_it` | 4 px from the playhead it pulls onto its frame; dragged far left it stops on the end of the clip before. |
+| `A_trim_and_a_carried_clip_are_let_go_where_the_finger_lifts_not_where_it_last_moved` | The regression found on the test phone the same day (below). |
+| `The_edge_of_a_clip_that_is_not_selected_has_no_handle_and_a_drag_there_scrolls` | No trim without a selection; a scroll, as before. |
+| `A_touch_on_the_overview_moves_the_playhead_there_and_brings_it_to_the_middle_and_a_double_tap_plays` | And dragged, the playhead follows; a double-tap plays. |
+| `The_overview_spans_the_whole_project_and_a_touch_past_either_end_stays_inside_it` | The arithmetic both ways. |
+| `While_playing_the_view_turns_the_page_at_the_right_edge_and_leaves_a_scroll_alone` | Pages at 92 %; a scroll away is not pulled back; following starts again once the playhead is in view. |
+| `Play_with_the_playhead_out_of_view_brings_it_in_and_a_held_clip_keeps_the_view_still` | |
+| `Return_goes_back_to_where_play_started_and_a_second_tap_goes_to_0_00` | And a third stays there; while playing, ↩ goes to where play started. |
+| `The_delay_measure_finds_a_tone_moved_by_a_known_number_of_frames_and_the_residual_sees_a_wrong_one` | The MP3 check's measures: a tone 1,105 frames late is found to the frame; one frame out of line reads about -24 dB, which the check fails. |
+| `The_silence_measure_sees_one_sample_that_is_not_silent` | One sample of 0.000001 is found. |
+
+The self-check as a whole runs there too, against the desktop's engine and Windows' MP3 encoder:
+every line passes but the one that needs a sound output, which says it did not run. Its MP3 line
+read 15.3 ms late, 40 ms longer, the difference 54.8 dB below the tone.
+
+**LAME.** `lame-3.100.tar.gz` from SourceForge: SHA-1 64c53b1a4d493237cef5e74944912cd9f98e618d and
+MD5 83e260acbe4389b54fe08e0bdbf7cddb, the two SourceForge lists for it (SHA-256
+ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e). Built with NDK r30's clang for
+arm64-v8a (219,352 bytes) and x86_64 (243,816): every function the app calls is exported, both are
+laid out for 16 KB pages, and neither holds this machine's user folder (`build-lame.ps1` checks).
+
+**Opening a song: what was slow, measured.** The test phone, a 32-second MP3, decoded through the
+app's own reader:
+
+| How it was fed to Android's decoder | Decoded in | Times real time |
+| --- | --- | --- |
+| One frame a packet, more packets queued (the first change) | 4.81 s | 7 |
+| 48 frames a packet | 0.16 to 0.91 s over seven runs | 205 to 35 |
+| From its decoded copy, the second opening | 0.04 to 0.12 s | — |
+
+The copy read back sample for sample the same as the decode, every run. The spread in the packed
+runs is the emulator's: its timing on 2026-12-05 varied run to run (see below); the try before
+packing (two short decodes) is in every one of them.
+
+And a four-minute MP3 made by Windows' encoder, opened through the file picker by `phone-check.ps1`
+as he would, timed by the app from the tap to the waveform: **2.90 s the first time, 0.49 s the
+second**. Before the try was made like-for-like (below) the same file took 20.89 s and 0.69 s;
+milestone 1 took about twenty seconds both times on his phone.
+
+**The app, on the hidden test phone.** The release APK, both processors in the one file.
+
+Its self-check, on a freshly started test phone, VERDICT PASS, 10 of 10:
+
+| Check | Measured |
+| --- | --- |
+| A song comes through unchanged | 132,300 frames; every sample the one that went in |
+| A split left alone changes nothing | the same file, byte for byte |
+| A splice is crossfaded | largest step at the join 0.0282, in the steady tone 0.0282; bare, 0.4473 |
+| It saves by itself and reopens | written two seconds after the edit and not before; reopened with its 2 clips |
+| An MP3 decodes as it should | 3.985 s (4.000 went in), tone from 0.501 s, level 0.3534 (0.3536), 431.0 Hz |
+| An export holds only what is heard | track 2 muted: 5.000 s, silent after 3 s; track 2 soloed: 6.000 s, silent before 3 s |
+| An MP3 export is the mix | decoded by Android 0.0 ms later and 0 ms longer than the WAV; the difference 79.7 dB below the tone; level 0.00 dB; 431.0 Hz; about 321 kbps; encoded at 50 times real time |
+| A song opens quickly | 32.0 s of MP3 decoded in 0.91 s (35 times real time; 25 needed); again from its decoded copy in 0.10 s, sample for sample the same |
+| Sound keeps time and pause holds | 0.981 times real time over 3.0 s, 0 dropouts, heard 157 ms behind; pause 0 ms from the playhead; ↩ on the frame |
+| An export can be handed to another app | 70,001 bytes read back through its address, every one the same; its name and size as given |
+
+Then `phone-check.ps1`, all 23 passed, through real touches:
+
+| Check | What happened |
+| --- | --- |
+| Open a song through the file picker | 48000 Hz, 12.000 s, the output opened, in 1.04 s |
+| The ruler, Split, a tap to select, Delete, a scroll, a hold-and-drag that snaps and is crossfaded, Undo and Redo, autosave | as for milestone 1: the same clips, frame for frame |
+| Play runs in real time | 0.91 times over 1.9 s |
+| Pause stops and the playhead stays put | 3.350 s, and 3.350 s a second later |
+| The return button goes back to where play started | started at 1.00247 s, back at 1.00248 s |
+| Tapped again, the return button goes to 0:00 | 0.00000 s |
+| A tap on the overview moves the playhead there and brings it into the middle | 8.996 s for 9.000 tapped (within a pixel of the strip); the playhead 540 px from the left of 1080 |
+| Stopped without warning and started again, the project is as it was left | the same clips, the same join |
+| The exported file is the song with the cut made | 527,790 frames; every sample before the join and after the crossfade the song's own, then silence |
+| Press and hold carries a clip onto track 2, at the same moment | `t2:0-3.9946`, the very times it had on track 1 |
+| A clip's handle trims that end and nothing else | let go at 3.031 s, the end at 3.029 s; its start unchanged |
+| M mutes track 2 | "mute Track 2" to undo; track 2 not heard, track 1 heard |
+| With track 2 muted, the export ends where track 1 does | 527,790 frames, 527,790 expected; "Left out: Track 2 (muted)." |
+| An MP3 export, decoded on the PC, is the WAV export of the same mix | decoded by Windows 36.0 ms later and 57 ms longer; the difference 31.7 dB below the mix; about 322 kbps |
+| S on track 1 silences track 2, and S again ends the solo | both heard after the second S |
+| A four-minute MP3 opens, and opens again from the project list | 2.90 s, then 0.49 s |
+
+**What went wrong on the way, and was caught there.**
+
+- Keeping several packets queued did not speed up decoding at all (7 times real time either way):
+  the decoder takes one at a time. Packing frames did.
+- The first try before packing asked six frames in one packet for at least four and a half frames
+  of sound back. A Windows-made MP3 gave 3,360 (the decoder held back about three frames at its
+  start), so packing was refused and the four-minute MP3 still took 20.89 s. The try now decodes
+  the same twelve frames both ways and compares: 10,272 frames of sound either way for that file,
+  12,672 for a LAME one, and the four minutes open in 2.90 s.
+- A trim was let go 4 px short of where the finger lifted: the gesture ended on the last move
+  before the lift, which `input swipe` puts a little before it. Now the lift's own position
+  counts, for a carried clip as well. Regression test above.
+- The script read the log line written between moving the playhead and moving the view, and saw
+  the view not yet moved; the app now moves the view first.
+- The script's MP3 comparison lined the two files up inside the four seconds of silence at the
+  start of that mix, so it measured nothing; it lines up on the music now. Measured properly, the
+  phone's MP3 decodes on Windows 36.0 ms late and 57 ms longer, the difference 31.7 dB below the
+  mix: an MP3 keeps how music sounds, not every sample of its noise, and this test song is noisy.
+  The PC check's bar is 20 dB; a file a frame out of line, or not the same mix, is within a few dB.
+- **The test phone's clock ran slow on 2026-12-05.** The self-check's playback line read 0.75 to
+  0.83 times real time over several runs, and the milestone 1 APK read 0.752 on the same emulator,
+  where it read 0.980 on 2026-12-02; the touch check's play line read 0.97 in one run in between.
+  The same APK reading differently run to run is the emulator, not the app: it read 0.979 and
+  0.981 right after the test phone was started, and drifted to about 0.75 the longer it ran. On
+  his phone milestone 1 read 0.995.
+
+**Not verified.** Anything by ear. Milestone 2 on his phone: his decoder taking many frames a
+packet (the app tries it on every file, and falls back to one), the OneDrive app taking an export
+sent to it (the test phone has no OneDrive), the overview, the handles and M and S under a finger.
+
 ## The stretch engine
 
 [Spike 01](SPIKE-01-stretch.md), on this CPU:

@@ -3,14 +3,34 @@ namespace Benchmix.Mobile;
 /// <summary>A tick to give through the phone's vibration motor, so a hold and a snap are felt.</summary>
 public enum Haptic { PickUp, Snap, Drop }
 
-/// <summary>Where the ruler and the tracks are on the screen, top to bottom, in pixels.</summary>
+/// <summary>The two buttons on a track's header.</summary>
+public enum LaneButton { None, Mute, Solo }
+
+/// <summary>Where the overview, the ruler and the tracks are on the screen, top to bottom, in pixels.</summary>
 public sealed class TimelineLayout
 {
+    /// <summary>
+    /// The whole song in one strip, above the ruler (2026-12-05): a touch there moves the playhead
+    /// to that moment and brings it into view, however far in the timeline is zoomed.
+    /// </summary>
+    public double OverviewTop { get; set; }
+    public double OverviewBottom { get; set; }
+
     public double RulerTop { get; set; }
     public double RulerBottom { get; set; }
 
-    /// <summary>Each track's lane, in the project's order.</summary>
+    /// <summary>Each track's lane, in the project's order. Its header strip is the top <see cref="HeaderHeight"/> of it.</summary>
     public List<(double Top, double Bottom)> Lanes { get; } = new();
+
+    /// <summary>The strip along the top of each lane holding the track's name, M and S. No clip is drawn there.</summary>
+    public double HeaderHeight { get; set; }
+
+    /// <summary>Where M starts from the left edge, how wide M and S are, and the room between them.</summary>
+    public double ButtonLeft { get; set; }
+    public double ButtonWidth { get; set; }
+    public double ButtonGap { get; set; }
+
+    public bool InOverview(double y) => OverviewBottom > OverviewTop && y >= OverviewTop && y < OverviewBottom;
 
     public bool InRuler(double y) => y >= RulerTop && y < RulerBottom;
 
@@ -20,6 +40,30 @@ public sealed class TimelineLayout
         for (int i = 0; i < Lanes.Count; i++)
             if (y >= Lanes[i].Top && y < Lanes[i].Bottom) return i;
         return -1;
+    }
+
+    /// <summary>True when the point is in a lane's header strip rather than where its clips are.</summary>
+    public bool InHeader(int lane, double y)
+        => lane >= 0 && lane < Lanes.Count && y < Lanes[lane].Top + HeaderHeight;
+
+    /// <summary>Where a lane's M or S is: left, top, right, bottom.</summary>
+    public (double Left, double Top, double Right, double Bottom) ButtonRect(int lane, LaneButton which)
+    {
+        double left = ButtonLeft + (which == LaneButton.Solo ? ButtonWidth + ButtonGap : 0);
+        double top = Lanes[lane].Top;
+        return (left, top, left + ButtonWidth, top + HeaderHeight);
+    }
+
+    /// <summary>The button under a point, if the point is on a lane's M or S.</summary>
+    public LaneButton ButtonAt(int lane, double x, double y)
+    {
+        if (!InHeader(lane, y) || ButtonWidth <= 0) return LaneButton.None;
+        foreach (var which in new[] { LaneButton.Mute, LaneButton.Solo })
+        {
+            var r = ButtonRect(lane, which);
+            if (x >= r.Left && x < r.Right) return which;
+        }
+        return LaneButton.None;
     }
 }
 
@@ -46,24 +90,33 @@ public sealed class TouchSettings
 
     /// <summary>Holding a clip this near the left or right edge scrolls the timeline under it.</summary>
     public double EdgeScrollPixels { get; set; } = 72;
+
+    /// <summary>How far either side of a selected clip's end a finger takes hold of that end, never more than a third of the clip.</summary>
+    public double HandlePixels { get; set; } = 40;
 }
 
 /// <summary>
-/// What a touch on the timeline means (2026-12-02). The desktop has a mouse with two buttons, a
-/// wheel and a keyboard's Ctrl beside it; a phone has fingers. The rules:
+/// What a touch on the timeline means (2026-12-02; milestone 2, 2026-12-05). The desktop has a
+/// mouse with two buttons, a wheel and a keyboard's Ctrl beside it; a phone has fingers. The rules:
 ///
 /// <list type="bullet">
+/// <item>One finger on the <b>overview</b> (the whole song in a strip on top) moves the playhead
+/// there and brings it into view. A double-tap plays from there.</item>
 /// <item>One finger on the <b>ruler</b> moves the playhead, down and dragged. A double-tap plays from there.</item>
 /// <item>One finger dragged along the <b>tracks</b> scrolls, and coasts when flicked.</item>
 /// <item>A <b>tap</b> on a clip selects it; a tap in a gap clears the selection. A double-tap plays from there.</item>
+/// <item>A selected clip has a <b>handle</b> at each end: a finger that takes one and drags trims
+/// the clip at that end. A tap on a handle is still a tap.</item>
 /// <item><b>Press and hold</b> a clip and it is picked up; from then the finger carries it, onto
-/// another track too, snapping as it goes. Lifting drops it.</item>
+/// the other track too, snapping as it goes. Lifting drops it.</item>
+/// <item><b>M</b> and <b>S</b> on a track's header mute it and solo it.</item>
 /// <item><b>Two fingers</b> zoom about the point between them, and scroll as that point moves.</item>
 /// </list>
 ///
 /// <para>
 /// A clip never moves without the hold. On a phone the same finger scrolls, and a scroll that
-/// knocked a clip out of place would also trim whatever it landed on, for good.
+/// knocked a clip out of place would also trim whatever it landed on, for good. A trim needs the
+/// handle of a clip already selected, for the same reason.
 /// </para>
 /// <para>
 /// This class has no screen and no clock: the app's view feeds it each touch with the time it
@@ -72,7 +125,7 @@ public sealed class TouchSettings
 /// </summary>
 public sealed class TimelineGestures
 {
-    private enum Mode { Idle, Scrub, Press, Pan, Carry, Pinch, Spent }
+    private enum Mode { Idle, Overview, Scrub, Press, Pan, Carry, Pinch, Button, HandlePress, Trim, Spent }
 
     private readonly PhoneEditor _editor;
     private readonly Viewport _view;
@@ -88,7 +141,9 @@ public sealed class TimelineGestures
     private ClipVisual? _pressed;
     private long? _holdAt;                      // when a resting finger becomes a hold
     private double _lastX;
-    private double _grabSeconds;                // from the carried clip's start to the finger, in timeline seconds
+    private double _grabSeconds;                // from the carried clip's start, or the held end, to the finger, in timeline seconds
+    private LaneButton _button;
+    private bool _trimStart;                    // which end of _pressed a handle press took
 
     private long _lastTapAt = long.MinValue / 2;
     private double _lastTapX, _lastTapY;
@@ -118,8 +173,14 @@ public sealed class TimelineGestures
     /// <summary>True while a clip is held under a finger.</summary>
     public bool IsCarrying => _mode == Mode.Carry;
 
+    /// <summary>True while one end of a clip is held under a finger.</summary>
+    public bool IsTrimming => _mode == Mode.Trim;
+
+    /// <summary>The M or S a finger is on, for drawing it pressed; None otherwise.</summary>
+    public (int Lane, LaneButton Button) PressedButton => _mode == Mode.Button ? (_lane, _button) : (-1, LaneButton.None);
+
     /// <summary>True while <see cref="Tick"/> has something to do: a hold to time, a scroll to coast, an edge to scroll at.</summary>
-    public bool WantsTicks => _holdAt is not null || _flingVelocity != 0 || _mode == Mode.Carry;
+    public bool WantsTicks => _holdAt is not null || _flingVelocity != 0 || _mode is Mode.Carry or Mode.Trim;
 
     public void Down(int finger, double x, double y, long at)
     {
@@ -133,21 +194,44 @@ public sealed class TimelineGestures
             _downAt = at;
             _lastX = x;
             _trail.Clear();
+            _pressed = null;
             var layout = _layout();
-            if (layout.InRuler(y))
+            if (layout.InOverview(y))
+            {
+                _mode = Mode.Overview;
+                SeekFromOverview(x);
+            }
+            else if (layout.InRuler(y))
             {
                 _mode = Mode.Scrub;
                 _editor.SeekTo(_view.SecondsAt(x));
             }
             else
             {
-                _mode = Mode.Press;
                 _lane = layout.LaneAt(y);
-                _pressed = _lane >= 0 ? _editor.ClipAt(_lane, _view.SecondsAt(x)) : null;
-                _holdAt = _pressed is not null ? at + _touch.LongPressMilliseconds : null;
+                _button = layout.ButtonAt(_lane, x, y);
+                if (_button != LaneButton.None)
+                {
+                    _mode = Mode.Button;
+                }
+                else if (HandleAt(_lane, x, y) is { } handle)
+                {
+                    // A handle of the selected clip: a drag from here trims that end. Nothing moves
+                    // until the finger does, so a tap here is still a tap.
+                    _mode = Mode.HandlePress;
+                    _pressed = handle.Clip;
+                    _trimStart = handle.Start;
+                    _grabSeconds = _view.SecondsAt(x) - (handle.Start ? handle.Clip.StartSeconds : handle.Clip.EndSeconds);
+                }
+                else
+                {
+                    _mode = Mode.Press;
+                    _pressed = _lane >= 0 && !layout.InHeader(_lane, y) ? _editor.ClipAt(_lane, _view.SecondsAt(x)) : null;
+                    _holdAt = _pressed is not null ? at + _touch.LongPressMilliseconds : null;
+                }
             }
         }
-        else if (_fingers.Count == 2 && _mode != Mode.Carry)
+        else if (_fingers.Count == 2 && _mode is not (Mode.Carry or Mode.Trim))
         {
             // A second finger turns whatever the first was doing into a zoom. A held clip stays held.
             _holdAt = null;
@@ -164,8 +248,34 @@ public sealed class TimelineGestures
 
         switch (_mode)
         {
+            case Mode.Overview when finger == _first:
+                SeekFromOverview(x);
+                break;
+
             case Mode.Scrub when finger == _first:
                 _editor.SeekTo(_view.SecondsAt(x));
+                break;
+
+            case Mode.Button when finger == _first:
+                // A finger that slides off the button has changed its mind.
+                if (Distance(x, y, _downX, _downY) > _touch.SlopPixels) _mode = Mode.Spent;
+                break;
+
+            case Mode.HandlePress when finger == _first:
+                if (Distance(x, y, _downX, _downY) > _touch.SlopPixels)
+                {
+                    if (_pressed is not null && _editor.BeginTrim(_pressed.Id, _trimStart))
+                    {
+                        _mode = Mode.Trim;
+                        _edgeAt = at;
+                        Trim(x);
+                    }
+                    else _mode = Mode.Spent;
+                }
+                break;
+
+            case Mode.Trim when finger == _first:
+                Trim(x);
                 break;
 
             case Mode.Press when finger == _first:
@@ -218,12 +328,20 @@ public sealed class TimelineGestures
 
         switch (_mode)
         {
+            case Mode.Overview when finger == _first:
             case Mode.Scrub when finger == _first:
                 if (WasTap(x, y, at) && IsSecondTap(x, y, at)) _editor.Play();    // the first tap put the playhead here already
                 RememberTap(x, y, at, WasTap(x, y, at));
                 _mode = Mode.Idle;
                 break;
 
+            case Mode.Button when finger == _first:
+                if (_button == LaneButton.Mute) _editor.ToggleMute(_lane);
+                else if (_button == LaneButton.Solo) _editor.ToggleSolo(_lane);
+                _mode = Mode.Idle;
+                break;
+
+            case Mode.HandlePress when finger == _first:
             case Mode.Press when finger == _first:
                 _holdAt = null;
                 double seconds = _view.SecondsAt(x);
@@ -240,9 +358,18 @@ public sealed class TimelineGestures
                 _mode = Mode.Idle;
                 break;
 
+            // Where the finger lifts is where it is let go: the last move before the lift is not
+            // always at the same place (found 2026-12-05: a trim let go 4 px short of the finger).
             case Mode.Carry when finger == _first:
+                Carry(x, y);
                 _editor.EndMove();
                 Haptics?.Invoke(Haptic.Drop);
+                _mode = _fingers.Count == 0 ? Mode.Idle : Mode.Spent;
+                break;
+
+            case Mode.Trim when finger == _first:
+                Trim(x);
+                _editor.EndTrim();
                 _mode = _fingers.Count == 0 ? Mode.Idle : Mode.Spent;
                 break;
 
@@ -259,10 +386,10 @@ public sealed class TimelineGestures
         Invalidate?.Invoke();
     }
 
-    /// <summary>Android took the touch away (a system gesture, a dialog). A held clip is dropped where it is.</summary>
+    /// <summary>Android took the touch away (a system gesture, a dialog). A held clip, or a held end, is let go where it is.</summary>
     public void Cancel()
     {
-        if (_mode == Mode.Carry) _editor.EndMove();
+        if (_mode is Mode.Carry or Mode.Trim) _editor.LetGo();
         _fingers.Clear();
         _holdAt = null;
         _flingVelocity = 0;
@@ -272,7 +399,7 @@ public sealed class TimelineGestures
 
     /// <summary>
     /// Lets time pass: a finger resting on a clip becomes a hold, a flicked scroll coasts and
-    /// slows, and a clip held at the edge of the screen scrolls the timeline under it.
+    /// slows, and a clip or an end held at the edge of the screen scrolls the timeline under it.
     /// </summary>
     public void Tick(long at)
     {
@@ -289,7 +416,7 @@ public sealed class TimelineGestures
             Invalidate?.Invoke();
         }
 
-        if (_mode == Mode.Carry && _fingers.TryGetValue(_first, out var finger))
+        if (_mode is Mode.Carry or Mode.Trim && _fingers.TryGetValue(_first, out var finger))
         {
             double dt = Math.Clamp((at - _edgeAt) / 1000.0, 0, 0.1);
             _edgeAt = at;
@@ -299,7 +426,7 @@ public sealed class TimelineGestures
             {
                 // Deeper into the edge scrolls faster: up to about two screen widths a second.
                 _view.ScrollByPixels(into / edge * _view.WidthPixels * 2 * dt);
-                Carry(finger.X, finger.Y);
+                if (_mode == Mode.Carry) Carry(finger.X, finger.Y); else Trim(finger.X);
                 Invalidate?.Invoke();
             }
         }
@@ -321,6 +448,43 @@ public sealed class TimelineGestures
         int lane = _layout().LaneAt(y);
         bool snapped = _editor.DragMoveTo(lane, _view.SecondsAt(x) - _grabSeconds, _view.PixelsPerSecond, _touch.SnapRadiusPixels);
         if (snapped) Haptics?.Invoke(Haptic.Snap);
+    }
+
+    /// <summary>The held end stays under the finger, where it was taken hold of.</summary>
+    private void Trim(double x)
+    {
+        double edge = _view.SecondsAt(x) - _grabSeconds;
+        bool snapped = _editor.DragTrimTo(edge, _view.PixelsPerSecond, _touch.SnapRadiusPixels);
+        if (snapped) Haptics?.Invoke(Haptic.Snap);
+    }
+
+    /// <summary>
+    /// The handle under a point: one end of the one clip selected on that lane. Each reaches
+    /// <see cref="TouchSettings.HandlePixels"/> either side of its end, but no further in than a
+    /// third of the clip, so the middle of a short clip is still the clip.
+    /// </summary>
+    private (ClipVisual Clip, bool Start)? HandleAt(int lane, double x, double y)
+    {
+        if (lane < 0 || _layout().InHeader(lane, y) || _editor.SelectedIds.Count != 1) return null;
+        foreach (var clip in _editor.ClipsOn(lane))
+        {
+            if (!clip.Selected) continue;
+            double x0 = _view.XOf(clip.StartSeconds), x1 = _view.XOf(clip.EndSeconds);
+            double reach = Math.Min(_touch.HandlePixels, (x1 - x0) / 3);
+            double toStart = Math.Abs(x - x0), toEnd = Math.Abs(x - x1);
+            bool nearStart = toStart <= _touch.HandlePixels && x <= x0 + reach;
+            bool nearEnd = toEnd <= _touch.HandlePixels && x >= x1 - reach;
+            if (nearStart && (!nearEnd || toStart <= toEnd)) return (clip, true);
+            if (nearEnd) return (clip, false);
+        }
+        return null;
+    }
+
+    private void SeekFromOverview(double x)
+    {
+        double at = _view.OverviewSecondsAt(x);
+        _view.CenterOn(at);                 // the view first: the seek tells the screen, and it should find both done
+        _editor.SeekTo(at);
     }
 
     private (double Distance, double Middle) Pinch()

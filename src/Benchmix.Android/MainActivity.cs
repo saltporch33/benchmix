@@ -259,7 +259,7 @@ public partial class MainActivity : Activity
         editor.Changed -= OnEditorChanged;
         try
         {
-            if (editor.IsMoving) editor.EndMove();
+            editor.LetGo();
             editor.Pause();
             editor.SaveView(_timeline.Viewport);
             editor.SaveNow();
@@ -372,21 +372,17 @@ public partial class MainActivity : Activity
     {
         var editor = _editor;
         if (editor is null || _busy) return;
-        string[] items =
+        var items = new List<(string Text, Action Do)>
         {
-            "Export…",
-            editor.LimiterEnabled ? "Limiter: on (tap to turn off)" : "Limiter: off (tap to turn on)",
-            "Self-check",
-            "About",
+            ("Export…", Export),
         };
+        if (HaveExport) items.Add(($"Send the export again ({_exportedName})", OfferExport));
+        items.Add((editor.LimiterEnabled ? "Limiter: on (tap to turn off)" : "Limiter: off (tap to turn on)",
+                   () => editor.LimiterEnabled = !editor.LimiterEnabled));
+        items.Add(("Self-check", RunSelfCheck));
+        items.Add(("About", ShowAbout));
         new AlertDialog.Builder(this)
-            .SetItems(items, (_, e) =>
-            {
-                if (e.Which == 0) Export();
-                else if (e.Which == 1) editor.LimiterEnabled = !editor.LimiterEnabled;
-                else if (e.Which == 2) RunSelfCheck();
-                else ShowAbout();
-            })!
+            .SetItems(items.Select(i => i.Text).ToArray(), (_, e) => items[e.Which].Do())!
             .Show();
     }
 
@@ -397,7 +393,9 @@ public partial class MainActivity : Activity
             .SetMessage("A cut-and-splice editor for one song at a time.\n\n"
                       + "It asks Android for no permissions and cannot use the network. A song you open is copied into the app; "
                       + "the original is only read. Exports are new files.\n\n"
-                      + "Sound files are read and written with NAudio (MIT licence).")!
+                      + "Sound files are read and written with NAudio (MIT licence).\n\n"
+                      + $"MP3 files are made with LAME {Lame.Version() ?? "3.100"} (lame.sourceforge.io), under the GNU Library General Public "
+                      + "License, version 2 or later. It is in the app unchanged, as a library of its own; its source is at that address.")!
             .SetPositiveButton("Close", (_, _) => { })!
             .Show();
     }
@@ -456,7 +454,7 @@ public partial class MainActivity : Activity
         if (editor is null) return;
         try
         {
-            if (editor.IsMoving) editor.EndMove();
+            editor.LetGo();
             editor.Pause();
             editor.SaveView(_timeline.Viewport);
             if (editor.Dirty) editor.SaveNow();
@@ -488,8 +486,10 @@ public partial class MainActivity : Activity
         for (int t = 0; t < editor.TrackCount; t++)
             foreach (var c in editor.ClipsOn(t))
                 clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}"));
+        var tracks = Enumerable.Range(0, editor.TrackCount).Select(t => editor.TrackInfo(t))
+                               .Select(t => $"{t.Index}:{(t.Muted ? "M" : "")}{(t.Soloed ? "S" : "")}{(t.Heard ? "" : "-")}");
         string line = System.FormattableString.Invariant(
-            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} clips=[{string.Join(" ", clips)}] status={editor.Status}");
+            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} tracks=[{string.Join(" ", tracks)}] clips=[{string.Join(" ", clips)}] status={editor.Status}");
         if (line == _lastTrace) return;
         _lastTrace = line;
         Log.Info(LogTag, line);

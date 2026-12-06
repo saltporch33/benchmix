@@ -10,6 +10,11 @@
     It is the phone's counterpart of the desktop's --gesturetest: it proves the controls, through
     the controls. It does not prove sound. The test phone has none.
 
+    Milestone 2 (2026-12-05) adds: the overview, the return button tapped twice, a clip carried
+    onto track 2, a trim by a clip's handle, M and S, an export with track 2 muted (it must end
+    where track 1 does), an MP3 export decoded on the PC and measured against the WAV of the same
+    mix, and how long a four-minute MP3 takes to open, and to open again.
+
     Not driven here, because Android's input tool has one finger: the two-finger zoom. That is
     covered by the gesture tests on the PC and by a hand on the real phone.
 
@@ -80,10 +85,11 @@ function Tap-Text([string[]]$texts, [int]$tries = 12) {
 function Trace {
     $line = A logcat -d -s 'BenchmixCheck:V' | Select-String ' trace view=' | Select-Object -Last 1
     if (-not $line) { return $null }
-    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) ruler=0-(\d+) lanes=([\d\-,]*) pps=([\d.]+) scroll=(-?[\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) clips=\[(.*?)\] status=(.*)$')
+    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] status=(.*)$')
     if (-not $m.Success) { return $null }
+    $g = $m.Groups
     $clips = @()
-    foreach ($c in ($m.Groups[14].Value -split ' ' | Where-Object { $_ })) {
+    foreach ($c in ($g[21].Value -split ' ' | Where-Object { $_ })) {
         $cm = [regex]::Match($c, '^(\d+):([\d.]+)-([\d.]+)(\*?)(x?)$')
         if ($cm.Success) {
             $clips += [pscustomobject]@{ Track = [int]$cm.Groups[1].Value; StartText = $cm.Groups[2].Value; EndText = $cm.Groups[3].Value
@@ -91,14 +97,23 @@ function Trace {
                 Selected = $cm.Groups[4].Value -eq '*'; Crossfaded = $cm.Groups[5].Value -eq 'x' }
         }
     }
-    $lane = ($m.Groups[7].Value -split ',')[0] -split '-'
+    $tracks = @()
+    foreach ($k in ($g[20].Value -split ' ' | Where-Object { $_ })) {
+        $km = [regex]::Match($k, '^(\d+):(M?)(S?)(-?)$')
+        if ($km.Success) { $tracks += [pscustomobject]@{ Index = [int]$km.Groups[1].Value; Muted = $km.Groups[2].Value -eq 'M'; Soloed = $km.Groups[3].Value -eq 'S'; Heard = $km.Groups[4].Value -ne '-' } }
+    }
+    $lanes = @($g[9].Value -split ',' | Where-Object { $_ } | ForEach-Object { $p = $_ -split '-'; [pscustomobject]@{ Top = [int]$p[0]; Bottom = [int]$p[1] } })
+    $buttons = @($g[11].Value -split ',' | Where-Object { $_ } | ForEach-Object { $p = $_ -split ':'; [pscustomobject]@{ MuteX = [int]$p[0]; Y = [int]$p[1]; SoloX = [int]$p[2] } })
     [pscustomobject]@{
-        At = [datetime]::ParseExact($m.Groups[1].Value, 'MM-dd HH:mm:ss.fff', $Inv)
-        ViewX = [int]$m.Groups[2].Value; ViewY = [int]$m.Groups[3].Value; Width = [int]$m.Groups[4].Value; Height = [int]$m.Groups[5].Value
-        Ruler = [int]$m.Groups[6].Value; LaneTop = [int]$lane[0]; LaneBottom = [int]$lane[1]
-        Pps = [double]::Parse($m.Groups[8].Value, $Inv); Scroll = [double]::Parse($m.Groups[9].Value, $Inv)
-        Playhead = [double]::Parse($m.Groups[10].Value, $Inv); Playing = $m.Groups[11].Value -eq 'True'; Dirty = $m.Groups[12].Value -eq 'True'
-        Undo = $m.Groups[13].Value; Clips = $clips; Status = $m.Groups[15].Value
+        At = [datetime]::ParseExact($g[1].Value, 'MM-dd HH:mm:ss.fff', $Inv)
+        ViewX = [int]$g[2].Value; ViewY = [int]$g[3].Value; Width = [int]$g[4].Value; Height = [int]$g[5].Value
+        OverviewBottom = [int]$g[6].Value; RulerTop = [int]$g[7].Value; RulerBottom = [int]$g[8].Value
+        Lanes = $lanes; Header = [int]$g[10].Value; Buttons = $buttons
+        LaneTop = $lanes[0].Top; LaneBottom = $lanes[0].Bottom
+        Pps = [double]::Parse($g[12].Value, $Inv); Scroll = [double]::Parse($g[13].Value, $Inv)
+        OvLen = [double]::Parse($g[14].Value, $Inv); OvPad = [double]::Parse($g[15].Value, $Inv)
+        Playhead = [double]::Parse($g[16].Value, $Inv); Playing = $g[17].Value -eq 'True'; Dirty = $g[18].Value -eq 'True'
+        Undo = $g[19].Value; Tracks = $tracks; Clips = $clips; Status = $g[22].Value
     }
 }
 function Wait-For([scriptblock]$condition, [double]$seconds = 10) {
@@ -112,9 +127,18 @@ function Wait-For([scriptblock]$condition, [double]$seconds = 10) {
 }
 function X($t, [double]$seconds) { [int][Math]::Round($t.ViewX + ($seconds - $t.Scroll) * $t.Pps) }
 function SecondsAtX($t, [int]$x) { $t.Scroll + ($x - $t.ViewX) / $t.Pps }
-function RulerY($t) { [int]($t.ViewY + $t.Ruler / 2) }
-function LaneY($t) { [int]($t.ViewY + ($t.LaneTop + $t.LaneBottom) / 2) }
-function Describe($t) { ($t.Clips | ForEach-Object { "$($_.StartText)-$($_.EndText)$(if ($_.Selected) { '*' })$(if ($_.Crossfaded) { 'x' })" }) -join ' ' }
+function RulerY($t) { [int]($t.ViewY + ($t.RulerTop + $t.RulerBottom) / 2) }
+# The middle of a lane's clips: below its header, where the waveform is.
+function LaneY($t, [int]$lane = 0) { [int]($t.ViewY + ($t.Lanes[$lane].Top + $t.Header + $t.Lanes[$lane].Bottom) / 2) }
+function OverviewY($t) { [int]($t.ViewY + $t.OverviewBottom / 2) }
+function OverviewX($t, [double]$seconds) { [int][Math]::Round($t.ViewX + $t.OvPad + $seconds / $t.OvLen * ($t.Width - 2 * $t.OvPad)) }
+function TapButton($t, [int]$lane, [string]$which) {
+    $b = $t.Buttons[$lane]
+    $bx = if ($which -eq 'M') { $b.MuteX } else { $b.SoloX }
+    Sh "input tap $($t.ViewX + $bx) $($t.ViewY + $b.Y)" | Out-Null
+}
+function OnTrack($t, [int]$track) { @($t.Clips | Where-Object { $_.Track -eq $track }) }
+function Describe($t) { ($t.Clips | ForEach-Object { "$(if ($_.Track -gt 0) { "t$($_.Track+1):" })$($_.StartText)-$($_.EndText)$(if ($_.Selected) { '*' })$(if ($_.Crossfaded) { 'x' })" }) -join ' ' }
 
 # ---- reading the WAVs back on the PC ----
 Add-Type -TypeDefinition @'
@@ -180,6 +204,42 @@ public static class BenchmixWav
              + " after the crossfade are the song's own, and the " + (tailFrames * ch) + " after that are silence; largest step inside the crossfade "
              + worstInFade.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture) + ", the song's own over the same stretch "
              + songsOwn.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public static long Frames(string path) { int rate, ch; return Read(path, out rate, out ch).Length / Math.Max(1, ch); }
+
+    // An MP3, decoded on the PC, against the WAV export of the same mix: how late it comes, how
+    // much longer it is, and what is left when the WAV is taken from it, lined up, in dB below the mix.
+    public static string Mp3Against(string wav, string decoded, out bool ok)
+    {
+        int rate, ch, rate2, ch2;
+        float[] a = Read(wav, out rate, out ch), b = Read(decoded, out rate2, out ch2);
+        ok = false;
+        if (rate != rate2 || ch != ch2 || ch != 2) return "the decoded MP3 is " + rate2 + " Hz x" + ch2 + ", the WAV " + rate + " Hz x" + ch;
+        // Lined up on the music, not on silence: a second of it, a tenth of a second after it starts.
+        int onset = 0;
+        while (onset < a.Length / 2 && Math.Abs(a[onset * 2]) <= 0.05f) onset++;
+        int from = onset + rate / 10, len = rate;
+        int best = 0; double bestError = double.MaxValue;
+        for (int lag = 0; lag <= rate / 10; lag++)
+        {
+            double e = 0;
+            for (int f = from; f < from + len && (f + lag) * 2 < b.Length; f++) { double d = b[(f + lag) * 2] - a[f * 2]; e += d * d; }
+            if (e < bestError) { bestError = e; best = lag; }
+        }
+        long framesA = a.Length / 2, framesB = b.Length / 2;
+        double signal = 0, rest = 0;
+        for (long f = onset; f < framesA - rate && f + best < framesB; f++)
+            for (int c = 0; c < 2; c++) { double s = a[f * 2 + c], d = b[(f + best) * 2 + c] - s; signal += s * s; rest += d * d; }
+        double db = 10 * Math.Log10(Math.Max(1e-30, rest) / Math.Max(1e-30, signal));
+        double longer = (framesB - framesA) / (double)rate;
+        // An MP3 keeps how the music sounds, not every sample of its noise: on this song, with its
+        // seeded noise, the difference is about 32 dB down (2026-12-05). A file that is not this mix,
+        // or is out of line by even a frame, is within a few dB of it.
+        ok = db < -20 && longer > -0.01 && longer < 0.15 + best / (double)rate;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return "decoded on the PC " + (best * 1000.0 / rate).ToString("0.0", inv) + " ms later and " + (longer * 1000).ToString("0", inv)
+             + " ms longer than the WAV of the same mix; what differs is " + db.ToString("0.0", inv) + " dB below the mix";
     }
 }
 '@
@@ -334,6 +394,19 @@ Check 'Pause stops and the playhead stays put' (-not $p.Playing -and -not $q.Pla
 Tap-Text @('Back to where play started') | Out-Null
 $t = Wait-For { param($x) [Math]::Abs($x.Playhead - $from) -lt 0.00002 } 6
 Check 'The return button goes back to where play started' ([Math]::Abs($t.Playhead - $from) -lt 0.00002) ("play started at {0:0.00000}s, playhead now {1:0.00000}s" -f $from, $t.Playhead)
+Tap-Text @('Back to where play started') | Out-Null
+$t = Wait-For { param($x) $x.Playhead -eq 0 } 6
+Check 'Tapped again, the return button goes to 0:00' ($t.Playhead -eq 0) ("playhead now {0:0.00000}s" -f $t.Playhead)
+
+# ---- 8b. the overview: a touch there moves the playhead to that moment and brings it to the middle ----
+Tap-Text @('Zoom in') | Out-Null; Start-Sleep -Milliseconds 300; Tap-Text @('Zoom in') | Out-Null     # zoomed in, so the view has somewhere to go
+$t = Wait-For { param($x) $x.Pps -gt 150 } 6
+Sh "input tap $(OverviewX $t 9.0) $(OverviewY $t)" | Out-Null
+$t = Wait-For { param($x) [Math]::Abs($x.Playhead - 9.0) -lt 0.05 -and [Math]::Abs(($x.Playhead - $x.Scroll) * $x.Pps - $x.Width / 2) -lt 2 } 6
+$px = ($t.Playhead - $t.Scroll) * $t.Pps
+Check 'A tap on the overview moves the playhead there and brings it into the middle' ([Math]::Abs($t.Playhead - 9.0) -lt (1.5 * $t.OvLen / ($t.Width - 2 * $t.OvPad)) -and [Math]::Abs($px - $t.Width / 2) -lt 2) ("playhead {0:0.000}s (9.000 tapped), {1:0} px from the left of a {2} px view" -f $t.Playhead, $px, $t.Width)
+Tap-Text @('Fit') | Out-Null
+$t = Wait-For { param($x) $x.Pps -lt 150 } 6
 
 # ---- 9. killed without warning, it comes back as it was ----
 $wanted = Describe $t
@@ -351,7 +424,9 @@ if (Tap-Text @('More')) {
     if (Tap-Text @('Export?')) {
         Start-Sleep -Milliseconds 600
         if (Tap-Text @('Export', 'EXPORT')) {
-            Start-Sleep -Seconds 3
+            Start-Sleep -Seconds 2
+            Tap-Text @('Save on phone', 'SAVE ON PHONE') | Out-Null
+            Start-Sleep -Seconds 2
             # The Save box opens where a file was last saved, or nowhere; make it Downloads.
             $screen = Screen
             if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
@@ -380,7 +455,201 @@ if (-not (Test-Path $pulled)) {
 }
 Shot '4-after-export'
 
-Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav' /sdcard/benchmix-ui.xml /sdcard/benchmix-shot.png" | Out-Null
+# ================================================================== milestone 2 (2026-12-05)
+
+$repo = Split-Path (Split-Path $PSScriptRoot)
+
+# Exports what is heard through More > Export..., as the format named, into Downloads through the Save
+# box, and pulls it back to the PC under a name without spaces. Null when any step failed.
+function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$localName) {
+    Sh "rm -f '/sdcard/Download/$phoneName'" | Out-Null
+    # The log is not cleared: the app writes its trace only when something in it changes, and the
+    # script reads the screen from the newest trace.
+    $before = @(A logcat -d -s 'BenchmixCheck:V' | Select-String 'BenchmixCheck: saved ').Count
+    if (-not (Tap-Text @('More'))) { return $null }
+    Start-Sleep -Milliseconds 600
+    if (-not (Tap-Text @('Export?'))) { return $null }
+    Start-Sleep -Milliseconds 600
+    if (-not (Tap-Text @($formatText))) { return $null }
+    if (-not (Tap-Text @('Export', 'EXPORT'))) { return $null }
+    if (-not (Tap-Text @('Save on phone', 'SAVE ON PHONE') 40)) { return $null }
+    Start-Sleep -Seconds 2
+    $screen = Screen
+    if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
+        if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
+    }
+    if (-not (Tap-Text @('SAVE', 'Save'))) { return $null }
+    $saved = $false
+    for ($i = 0; $i -lt 30 -and -not $saved; $i++) {
+        Start-Sleep -Milliseconds 700
+        $saved = @(A logcat -d -s 'BenchmixCheck:V' | Select-String 'BenchmixCheck: saved ').Count -gt $before
+    }
+    if (-not $saved) { return $null }
+    $local = Join-Path $work $localName
+    Remove-Item $local -ErrorAction SilentlyContinue
+    A pull "/sdcard/Download/$phoneName" $local | Out-Null
+    Sh "rm -f '/sdcard/Download/$phoneName'" | Out-Null
+    if (Test-Path $local) { return $local } else { return $null }
+}
+
+# The desktop's own command-line tool, on the desktop's own SDK (not the private one this script's
+# tools use): decodes a file as the desktop app does, through Windows.
+function Invoke-Cli([string[]]$arguments, [string]$logName) {
+    $keep = @{}
+    foreach ($n in 'DOTNET_ROOT', 'DOTNET_MULTILEVEL_LOOKUP') { $keep[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $null) }
+    try {
+        $log = Join-Path $work $logName
+        $all = @('run', '--project', (Join-Path $repo 'tools\Benchmix.Cli\Benchmix.Cli.csproj'), '-c', 'Release', '--') + $arguments
+        $p = Start-Process -FilePath 'dotnet' -ArgumentList $all -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        return $p.ExitCode
+    }
+    finally { foreach ($n in $keep.Keys) { [Environment]::SetEnvironmentVariable($n, $keep[$n]) } }
+}
+
+# ---- 11. a clip carried onto track 2, at the same moment ----
+Tap-Text @('Fit') | Out-Null
+$t = Wait-For { param($x) $x.Lanes.Count -eq 2 } 6
+$first = (OnTrack $t 0)[0]
+$grab = X $t (($first.Start + $first.End) / 2)
+$y0 = LaneY $t 0
+$y1 = LaneY $t 1
+Sh "input motionevent DOWN $grab $y0; sleep 0.9; input motionevent MOVE $grab $([int](($y0 + $y1) / 2)); input motionevent MOVE $grab $y1; sleep 0.4; input motionevent UP $grab $y1" | Out-Null
+$t = Wait-For { param($x) (OnTrack $x 1).Count -eq 1 } 8
+$on2 = @(OnTrack $t 1)
+$on1 = @(OnTrack $t 0)
+Check 'Press and hold carries a clip onto track 2, at the same moment' ($on2.Count -eq 1 -and $on2[0].StartText -eq $first.StartText -and $on2[0].EndText -eq $first.EndText -and $on1.Count -eq 1 -and -not $on1[0].Crossfaded) ("clips: $(Describe $t); status: $($t.Status)")
+Shot '5-track-2'
+
+# ---- 12. a trim by the clip's handle (snap off, so the end lands where the finger lets go) ----
+Tap-Text @('Snap') | Out-Null
+$t = Wait-For { param($x) $true } 2
+$c2 = (OnTrack $t 1)[0]
+$fromX = (X $t $c2.End) - 4
+$toX = X $t ($c2.End - 1.0)
+Sh "input swipe $fromX $y1 $toX $y1 800" | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'trim clip end' -and -not $x.Dirty } 8
+$c2b = (OnTrack $t 1)[0]
+$wantEnd = (SecondsAtX $t $toX) + 4 / $t.Pps
+Check "A clip's handle trims that end and nothing else" ($c2b.StartText -eq $c2.StartText -and [Math]::Abs($c2b.End - $wantEnd) -lt (2 / $t.Pps) -and $t.Undo -eq 'trim clip end') ("end {0:0.000}s, let go at {1:0.000}s; clips: $(Describe $t)" -f $c2b.End, $wantEnd)
+Tap-Text @('Snap') | Out-Null
+Shot '6-trimmed'
+
+# ---- 13. M mutes track 2 ----
+$t = Wait-For { param($x) $true } 2
+TapButton $t 1 'M'
+$t = Wait-For { param($x) $x.Tracks.Count -eq 2 -and $x.Tracks[1].Muted } 6
+Check 'M mutes track 2' ($t.Tracks[1].Muted -and -not $t.Tracks[1].Heard -and $t.Tracks[0].Heard -and $t.Undo -eq 'mute Track 2') ("undo: $($t.Undo); status: $($t.Status)")
+
+# ---- 14. an export with track 2 muted ends where track 1 does ----
+$wavLocal = Export-To-Phone 'WAV, 32-bit float' 'Check Song (edit).wav' 'muted-export.wav'
+$t = Trace
+if (-not $wavLocal) {
+    Shot 'failed-muted-export'
+    Check 'With track 2 muted, the export ends where track 1 does' $false 'the export could not be driven, or no file came back'
+} else {
+    $lastEnd = (OnTrack $t 0)[-1].EndText
+    $expected = [long][Math]::Round([double]::Parse($lastEnd, $Inv) * $Rate) + 2 * $Rate
+    $got = [BenchmixWav]::Frames($wavLocal)
+    Check 'With track 2 muted, the export ends where track 1 does' ($got -eq $expected -and $t.Status -match 'Left out: Track 2 \(muted\)') ("{0} frames, {1} expected (track 1 ends at {2}s, then the two-second tail); status: {3}" -f $got, $expected, $lastEnd, $t.Status)
+}
+
+# ---- 15. the same mix as an MP3, decoded on the PC and measured against that WAV ----
+$mp3Local = Export-To-Phone 'MP3, 320 kbps' 'Check Song (edit).mp3' 'muted-export.mp3'
+if (-not $mp3Local -or -not $wavLocal) {
+    Shot 'failed-mp3-export'
+    Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false 'the MP3 export could not be driven, or no file came back'
+} else {
+    $decoded = Join-Path $work 'muted-export.mp3.wav'
+    Remove-Item $decoded -ErrorAction SilentlyContinue
+    $exit = Invoke-Cli @('decode', $mp3Local, $decoded, '--rate', "$Rate") 'cli-decode.log'
+    if ($exit -ne 0 -or -not (Test-Path $decoded)) {
+        Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false "Windows could not decode it (exit $exit)"
+    } else {
+        $mp3ok = $false
+        $verdict = [BenchmixWav]::Mp3Against($wavLocal, $decoded, [ref]$mp3ok)
+        $kbps = (Get-Item $mp3Local).Length * 8 / ([BenchmixWav]::Frames($wavLocal) / $Rate) / 1000
+        Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $mp3ok ("{0}; about {1:0} kbps" -f $verdict, $kbps)
+    }
+}
+
+# ---- 16. S on track 1 silences track 2; S again ends the solo ----
+$t = Wait-For { param($x) $true } 2
+TapButton $t 1 'M'
+$t = Wait-For { param($x) -not $x.Tracks[1].Muted } 6
+TapButton $t 0 'S'
+$t = Wait-For { param($x) $x.Tracks[0].Soloed } 6
+$soloed = $t.Tracks[0].Soloed -and $t.Tracks[0].Heard -and -not $t.Tracks[1].Heard
+TapButton $t 0 'S'
+$t = Wait-For { param($x) -not $x.Tracks[0].Soloed } 6
+Check 'S on track 1 silences track 2, and S again ends the solo' ($soloed -and $t.Tracks[0].Heard -and $t.Tracks[1].Heard) ("after the second S: $(($t.Tracks | ForEach-Object { "$($_.Index + 1):$(if ($_.Heard) { 'heard' } else { 'silent' })" }) -join ' ')")
+
+# ---- 17. a four-minute MP3 opens, and opens again from the project list ----
+$long = Join-Path $work 'long-song.mp3'
+if (-not (Test-Path $long)) {
+    Add-Type -TypeDefinition @'
+using System; using System.IO;
+public static class BenchmixLongSong {
+    public static void Write(string path, int seconds) {
+        const int rate = 44100; int frames = rate * seconds; var rnd = new Random(7);
+        using (var w = new BinaryWriter(File.Create(path))) {
+            int dataBytes = frames * 4;
+            w.Write(new[] { 'R', 'I', 'F', 'F' }); w.Write(36 + dataBytes); w.Write(new[] { 'W', 'A', 'V', 'E' });
+            w.Write(new[] { 'f', 'm', 't', ' ' }); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16);
+            w.Write(new[] { 'd', 'a', 't', 'a' }); w.Write(dataBytes);
+            for (int f = 0; f < frames; f++) {
+                double t = f / (double)rate, hz = 110 * Math.Pow(2, ((int)(t * 2) % 24) / 12.0);
+                double v = 0.25 * Math.Sin(2 * Math.PI * hz * t) + 0.05 * (rnd.NextDouble() * 2 - 1);
+                short q = (short)Math.Round(v * 32767);
+                w.Write(q); w.Write((short)(q * 0.8));
+            }
+        }
+    }
+}
+'@
+    $longWav = Join-Path $work 'long-song.wav'
+    [BenchmixLongSong]::Write($longWav, 240)
+    $exit = Invoke-Cli @('excerpt', $longWav, $long, '--seconds', '240', '--mp3') 'cli-long.log'
+    Remove-Item $longWav -ErrorAction SilentlyContinue
+}
+if (-not (Test-Path $long)) {
+    Check 'A four-minute MP3 opens, and opens again from the project list' $false 'the PC could not make the four-minute MP3'
+} else {
+    Sh "rm -f '/sdcard/Download/Long Song.mp3'" | Out-Null
+    A push $long '/sdcard/Download/Long Song.mp3' | Out-Null
+    Sh 'input keyevent KEYCODE_BACK' | Out-Null                 # back to the project list
+    Start-Sleep -Seconds 1
+    A logcat -c | Out-Null
+    $first = $null; $again = $null
+    if (Tap-Text @('Open a song')) {
+        Start-Sleep -Seconds 2
+        if (-not (Find (Screen) 'Long Song.mp3')) {
+            if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
+        }
+        if (Tap-Text @('Long Song.mp3')) {
+            for ($i = 0; $i -lt 120 -and -not $first; $i++) {
+                Start-Sleep -Milliseconds 500
+                $first = A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Long Song.mp3 .* in ([\d.]+)s' | Select-Object -Last 1
+            }
+        }
+    }
+    if ($first) {
+        Start-Sleep -Seconds 1
+        Sh 'input keyevent KEYCODE_BACK' | Out-Null
+        Start-Sleep -Seconds 1
+        if (Tap-Text @('Long Song*')) {
+            for ($i = 0; $i -lt 60 -and -not $again; $i++) {
+                Start-Sleep -Milliseconds 500
+                $again = A logcat -d -s 'BenchmixCheck:V' | Select-String 'reopened Long Song.* in ([\d.]+)s' | Select-Object -Last 1
+            }
+        }
+    }
+    $s1 = if ($first) { [double]::Parse($first.Matches[0].Groups[1].Value, $Inv) } else { -1 }
+    $s2 = if ($again) { [double]::Parse($again.Matches[0].Groups[1].Value, $Inv) } else { -1 }
+    Check 'A four-minute MP3 opens, and opens again from the project list' ($s1 -gt 0 -and $s2 -gt 0 -and $s1 -lt 20 -and $s2 -lt 3) ("first opening {0:0.00}s, the next {1:0.00}s (before the fix: about twenty seconds both times on his phone)" -f $s1, $s2)
+    Sh "rm -f '/sdcard/Download/Long Song.mp3'" | Out-Null
+}
+
+Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav' '/sdcard/Download/Check Song (edit).mp3' /sdcard/benchmix-ui.xml /sdcard/benchmix-shot.png" | Out-Null
 
 $crash = A logcat -d -s 'AndroidRuntime:E' | Select-String -SimpleMatch 'FATAL EXCEPTION'
 if ($crash) { Check 'The app never crashed' $false 'a crash is in the log' }

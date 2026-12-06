@@ -7,8 +7,9 @@ using Benchmix.Mobile;
 namespace Benchmix.Phone;
 
 /// <summary>
-/// The timeline: one view, drawn by hand. A ruler along the top, a lane for each track under it,
-/// each clip with its waveform, the playhead over everything.
+/// The timeline: one view, drawn by hand. The whole song in a strip along the top (the overview),
+/// a ruler under it, a lane for each track under that — each with its name, M and S in a header,
+/// each clip with its waveform — and the playhead over everything.
 ///
 /// <para>
 /// It decides nothing. What a touch means is <see cref="TimelineGestures"/>'s, what is on the
@@ -28,6 +29,7 @@ internal sealed class TimelineView : View
     private readonly Paint _line = new(PaintFlags.AntiAlias);
     private readonly Paint _wave = new();
     private readonly Paint _text = new(PaintFlags.AntiAlias);
+    private readonly Paint _label = new(PaintFlags.AntiAlias);
     private readonly RectF _rect = new();
 
     private float[] _min = new float[2048], _max = new float[2048], _points = new float[8192];
@@ -43,9 +45,12 @@ internal sealed class TimelineView : View
         _touch.SnapRadiusPixels = Ui.Dp(context, 14);
         _touch.MinFlingPixelsPerSecond = config.ScaledMinimumFlingVelocity * 4;
         _touch.EdgeScrollPixels = Ui.Dp(context, 28);
+        _touch.HandlePixels = Ui.Dp(context, 18);
         _view.LeftPadPixels = Ui.Dp(context, 10);
+        _view.OverviewPadPixels = Ui.Dp(context, 10);
         _wave.StrokeWidth = 1;
         _text.TextSize = Ui.Dp(context, 11);
+        _label.TextSize = Ui.Dp(context, 13);
         HapticFeedbackEnabled = true;
     }
 
@@ -125,19 +130,26 @@ internal sealed class TimelineView : View
         if (_editor is not null && _fitWhenSized) { _fitWhenSized = false; _editor.RestoreView(_view); }
     }
 
-    /// <summary>Ruler on top, then one lane a track, sharing what height there is.</summary>
+    /// <summary>The overview on top, the ruler, then one lane a track, sharing what height there is.</summary>
     private void Arrange()
     {
+        var context = Context!;
         _view.WidthPixels = Math.Max(1, Width);
         if (_editor is not null) _view.LengthSeconds = _editor.LengthSeconds;
-        float ruler = Ui.Dp(Context!, 52), gap = Ui.Dp(Context!, 8);
-        _layout.RulerTop = 0;
-        _layout.RulerBottom = ruler;
+        float overview = Ui.Dp(context, 44), ruler = Ui.Dp(context, 40), gap = Ui.Dp(context, 8);
+        _layout.OverviewTop = 0;
+        _layout.OverviewBottom = overview;
+        _layout.RulerTop = overview;
+        _layout.RulerBottom = overview + ruler;
+        _layout.HeaderHeight = Ui.Dp(context, 36);
+        _layout.ButtonLeft = Ui.Dp(context, 6);
+        _layout.ButtonWidth = Ui.Dp(context, 46);
+        _layout.ButtonGap = Ui.Dp(context, 6);
         _layout.Lanes.Clear();
         int tracks = Math.Max(1, _editor?.TrackCount ?? 1);
-        float room = Height - ruler - gap * (tracks + 1);
-        float lane = Math.Clamp(room / tracks, Ui.Dp(Context!, 72), Ui.Dp(Context!, 260));
-        float top = ruler + gap;
+        float top = (float)_layout.RulerBottom + gap;
+        float room = Height - top - gap * tracks;
+        float lane = Math.Clamp(room / tracks, Ui.Dp(context, 110), Ui.Dp(context, 300));
         for (int i = 0; i < tracks; i++)
         {
             _layout.Lanes.Add((top, top + lane));
@@ -145,7 +157,7 @@ internal sealed class TimelineView : View
         }
 
         // A drag that starts at the very edge of the screen is the system's Back swipe unless the
-        // app says otherwise; over the ruler and the tracks it is a scrub, a scroll or a carry.
+        // app says otherwise; over the overview, the ruler and the tracks it is the app's.
         if (Width > 0)
             SystemGestureExclusionRects = new List<Rect> { new Rect(0, 0, Width, (int)Math.Min(Height, top)) };
     }
@@ -156,8 +168,15 @@ internal sealed class TimelineView : View
         var lanes = string.Join(",", _layout.Lanes.Select(l => $"{l.Top:0}-{l.Bottom:0}"));
         int[] at = new int[2];
         GetLocationOnScreen(at);
-        return $"view={at[0]},{at[1]},{Width}x{Height} ruler=0-{_layout.RulerBottom:0} lanes={lanes} "
-             + System.FormattableString.Invariant($"pps={_view.PixelsPerSecond:0.###} scroll={_view.ScrollSeconds:0.#####}");
+        string buttons = _layout.Lanes.Count == 0 ? "" : string.Join(",", Enumerable.Range(0, _layout.Lanes.Count).Select(i =>
+        {
+            var m = _layout.ButtonRect(i, LaneButton.Mute);
+            var s = _layout.ButtonRect(i, LaneButton.Solo);
+            return $"{(m.Left + m.Right) / 2:0}:{(m.Top + m.Bottom) / 2:0}:{(s.Left + s.Right) / 2:0}";
+        }));
+        return $"view={at[0]},{at[1]},{Width}x{Height} overview=0-{_layout.OverviewBottom:0} ruler={_layout.RulerTop:0}-{_layout.RulerBottom:0} "
+             + $"lanes={lanes} header={_layout.HeaderHeight:0} ms={buttons} "
+             + System.FormattableString.Invariant($"pps={_view.PixelsPerSecond:0.###} scroll={_view.ScrollSeconds:0.#####} ovlen={_view.OverviewSeconds:0.#####} ovpad={_view.OverviewPadPixels:0.###}");
     }
 
     // ---------------------------------------------------------------- touch
@@ -203,13 +222,9 @@ internal sealed class TimelineView : View
         if (_gestures is { WantsTicks: true }) _gestures.Tick(now);
 
         double playhead = editor.PlayheadSeconds;
-        if (editor.IsPlaying && _gestures is { IsCarrying: false })
-        {
-            // Follow the playhead a page at a time: when it reaches the right-hand edge it comes back to the left.
-            double x = _view.XOf(playhead);
-            if (x > Width * 0.92 || x < 0) _view.Place(playhead, Width * 0.12);
-        }
+        _view.Follow(playhead, editor.IsPlaying, holding: _gestures is { IsCarrying: true } or { IsTrimming: true });
 
+        DrawOverview(canvas, editor, playhead);
         DrawRuler(canvas);
         for (int i = 0; i < _layout.Lanes.Count; i++) DrawLane(canvas, editor, i);
 
@@ -221,14 +236,15 @@ internal sealed class TimelineView : View
             canvas.DrawLine(sx, (float)_layout.RulerBottom, sx, Height, _line);
         }
 
-        // The playhead, over everything, with a tab in the ruler to see it by.
+        // The playhead, over the ruler and the tracks, with a tab in the ruler to see it by.
         float px = (float)_view.XOf(playhead);
+        float rulerTop = (float)_layout.RulerTop;
         _line.Color = Ui.Playhead;
         _line.StrokeWidth = Ui.Dp(Context!, 2);
-        canvas.DrawLine(px, 0, px, Height, _line);
+        canvas.DrawLine(px, rulerTop, px, Height, _line);
         _fill.Color = Ui.Playhead;
         float tab = Ui.Dp(Context!, 7);
-        _rect.Set(px - tab, 0, px + tab, tab * 1.6f);
+        _rect.Set(px - tab, rulerTop, px + tab, rulerTop + tab * 1.6f);
         canvas.DrawRoundRect(_rect, tab * 0.4f, tab * 0.4f, _fill);
 
         if (editor.IsPlaying || _gestures is { WantsTicks: true })
@@ -238,12 +254,58 @@ internal sealed class TimelineView : View
         }
     }
 
+    /// <summary>
+    /// The whole project in one strip: each track's clips as a bar in its own row, the stretch on
+    /// screen as a light box, the playhead as a line, and the length at the right.
+    /// </summary>
+    private void DrawOverview(Canvas canvas, PhoneEditor editor, double playhead)
+    {
+        var context = Context!;
+        float top = (float)_layout.OverviewTop, bottom = (float)_layout.OverviewBottom;
+        _fill.Color = Ui.Panel;
+        canvas.DrawRect(0, top, Width, bottom, _fill);
+
+        float pad = Ui.Dp(context, 6);
+        int tracks = Math.Max(1, editor.TrackCount);
+        float rowGap = Ui.Dp(context, 3);
+        float rowHeight = (bottom - top - 2 * pad - rowGap * (tracks - 1)) / tracks;
+        for (int t = 0; t < editor.TrackCount; t++)
+        {
+            float rowTop = top + pad + t * (rowHeight + rowGap);
+            bool heard = editor.TrackInfo(t).Heard;
+            foreach (var clip in editor.ClipsOn(t))
+            {
+                float x0 = (float)_view.OverviewXOf(clip.StartSeconds), x1 = (float)_view.OverviewXOf(clip.EndSeconds);
+                _fill.Color = heard && !clip.Muted ? Ui.Wave : Ui.WaveMuted;
+                _rect.Set(x0, rowTop, Math.Max(x0 + 1, x1 - 1), rowTop + rowHeight);
+                canvas.DrawRect(_rect, _fill);
+            }
+        }
+
+        // What is on screen now.
+        float w0 = (float)_view.OverviewXOf(Math.Max(0, _view.SecondsAt(0)));
+        float w1 = (float)_view.OverviewXOf(Math.Min(_view.OverviewSeconds, _view.SecondsAt(Width)));
+        _fill.Color = Ui.Window;
+        _rect.Set(w0, top + 1, Math.Max(w0 + Ui.Dp(context, 3), w1), bottom - 1);
+        canvas.DrawRoundRect(_rect, Ui.Dp(context, 3), Ui.Dp(context, 3), _fill);
+
+        float px = (float)_view.OverviewXOf(playhead);
+        _line.Color = Ui.Playhead;
+        _line.StrokeWidth = Ui.Dp(context, 2);
+        canvas.DrawLine(px, top, px, bottom, _line);
+
+        _text.Color = Ui.Dim;
+        string length = Ui.Clock(editor.LengthSeconds, 0);
+        canvas.DrawText(length, Width - _text.MeasureText(length) - Ui.Dp(context, 4), bottom - Ui.Dp(context, 4), _text);
+    }
+
     private static readonly double[] Steps = { 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600 };
 
     private void DrawRuler(Canvas canvas)
     {
-        _fill.Color = Ui.Panel;
-        canvas.DrawRect(0, 0, Width, (float)_layout.RulerBottom, _fill);
+        float top = (float)_layout.RulerTop, bottom = (float)_layout.RulerBottom;
+        _fill.Color = Ui.Background;
+        canvas.DrawRect(0, top, Width, bottom, _fill);
 
         double wanted = Ui.Dp(Context!, 84) / _view.PixelsPerSecond;       // seconds between labels, about a thumb's width apart
         double step = Steps[^1];
@@ -253,7 +315,6 @@ internal sealed class TimelineView : View
         _line.Color = Ui.Dim;
         _line.StrokeWidth = 1;
         _text.Color = Ui.Dim;
-        float bottom = (float)_layout.RulerBottom;
         double first = Math.Max(0, Math.Floor(_view.SecondsAt(0) / step) * step);
         for (double t = first; _view.XOf(t) < Width; t += step)
         {
@@ -266,29 +327,34 @@ internal sealed class TimelineView : View
 
     private void DrawLane(Canvas canvas, PhoneEditor editor, int index)
     {
+        var context = Context!;
         var (top, bottom) = _layout.Lanes[index];
-        _fill.Color = Ui.Lane;
+        var track = editor.TrackInfo(index);
+        _fill.Color = track.Heard ? Ui.Lane : Ui.LaneSilent;
         canvas.DrawRect(0, (float)top, Width, (float)bottom, _fill);
 
-        float mid = (float)((top + bottom) / 2), half = (float)((bottom - top) / 2) * 0.92f;
-        float corner = Ui.Dp(Context!, 4);
+        double bodyTop = top + _layout.HeaderHeight;
+        float mid = (float)((bodyTop + bottom) / 2), half = (float)((bottom - bodyTop) / 2) * 0.92f;
+        float corner = Ui.Dp(context, 4);
         int rate = editor.Session.SampleRate;
+        bool holding = _gestures is { IsCarrying: true } or { IsTrimming: true };
+        bool oneSelected = editor.SelectedIds.Count == 1;
 
         foreach (var clip in editor.ClipsOn(index))
         {
             double x0 = _view.XOf(clip.StartSeconds), x1 = _view.XOf(clip.EndSeconds);
             if (x1 < 0 || x0 > Width) continue;
 
-            _rect.Set((float)x0, (float)top, (float)x1, (float)bottom);
+            _rect.Set((float)x0, (float)bodyTop, (float)x1, (float)bottom);
             _fill.Color = Ui.ClipFill;
             canvas.DrawRoundRect(_rect, corner, corner, _fill);
 
-            if (clip.Audio is not null) DrawWave(canvas, clip, x0, x1, mid, half, rate);
+            if (clip.Audio is not null) DrawWave(canvas, clip, x0, x1, mid, half, rate, track.Heard && !clip.Muted);
 
-            bool held = clip.Selected && _gestures is { IsCarrying: true };
+            bool held = clip.Selected && holding;
             _line.SetStyle(Paint.Style.Stroke);
             _line.Color = held ? Ui.Playhead : clip.Selected ? Ui.Selected : Ui.ClipEdge;
-            _line.StrokeWidth = held ? Ui.Dp(Context!, 3) : clip.Selected ? Ui.Dp(Context!, 2) : 1;
+            _line.StrokeWidth = held ? Ui.Dp(context, 3) : clip.Selected ? Ui.Dp(context, 2) : 1;
             canvas.DrawRoundRect(_rect, corner, corner, _line);
             _line.SetStyle(Paint.Style.Fill);
 
@@ -296,17 +362,63 @@ internal sealed class TimelineView : View
             {
                 // The crossfade, as on the desktop: an X from the join forward, over the incoming clip's
                 // first frames, never narrower than a few pixels.
-                float w = Math.Max(Ui.Dp(Context!, 6), (float)(clip.CrossfadeSeconds * _view.PixelsPerSecond));
-                float inset = (float)(bottom - top) * 0.08f;
+                float w = Math.Max(Ui.Dp(context, 6), (float)(clip.CrossfadeSeconds * _view.PixelsPerSecond));
+                float inset = (float)(bottom - bodyTop) * 0.08f;
                 _line.Color = Ui.Text;
-                _line.StrokeWidth = Ui.Dp(Context!, 1.5f);
-                canvas.DrawLine((float)x0, (float)top + inset, (float)x0 + w, (float)bottom - inset, _line);
-                canvas.DrawLine((float)x0, (float)bottom - inset, (float)x0 + w, (float)top + inset, _line);
+                _line.StrokeWidth = Ui.Dp(context, 1.5f);
+                canvas.DrawLine((float)x0, (float)bodyTop + inset, (float)x0 + w, (float)bottom - inset, _line);
+                canvas.DrawLine((float)x0, (float)bottom - inset, (float)x0 + w, (float)bodyTop + inset, _line);
+            }
+
+            // The selected clip's handles: a tab at each end, to take hold of and drag.
+            if (clip.Selected && oneSelected && !(_gestures is { IsCarrying: true }))
+            {
+                float tabW = Ui.Dp(context, 8), tabH = Math.Min((float)(bottom - bodyTop) * 0.5f, Ui.Dp(context, 56));
+                _fill.Color = held ? Ui.Playhead : Ui.Selected;
+                _rect.Set((float)x0, mid - tabH / 2, (float)x0 + tabW, mid + tabH / 2);
+                canvas.DrawRoundRect(_rect, tabW / 2, tabW / 2, _fill);
+                _rect.Set((float)x1 - tabW, mid - tabH / 2, (float)x1, mid + tabH / 2);
+                canvas.DrawRoundRect(_rect, tabW / 2, tabW / 2, _fill);
             }
         }
+
+        DrawHeader(canvas, track, index, (float)top);
     }
 
-    private void DrawWave(Canvas canvas, ClipVisual clip, double x0, double x1, float mid, float half, int rate)
+    /// <summary>A lane's header: M and S at the left, then the track's name.</summary>
+    private void DrawHeader(Canvas canvas, TrackVisual track, int index, float top)
+    {
+        var context = Context!;
+        var pressed = _gestures?.PressedButton ?? (-1, LaneButton.None);
+        float inset = Ui.Dp(context, 4);
+        foreach (var which in new[] { LaneButton.Mute, LaneButton.Solo })
+        {
+            var r = _layout.ButtonRect(index, which);
+            bool on = which == LaneButton.Mute ? track.Muted : track.Soloed;
+            bool down = pressed.Item1 == index && pressed.Item2 == which;
+            _fill.Color = on ? (which == LaneButton.Mute ? Ui.MuteOn : Ui.SoloOn) : down ? Ui.ClipEdge : Ui.Button;
+            _rect.Set((float)r.Left, (float)r.Top + inset, (float)r.Right, (float)r.Bottom - inset);
+            canvas.DrawRoundRect(_rect, Ui.Dp(context, 6), Ui.Dp(context, 6), _fill);
+            string letter = which == LaneButton.Mute ? "M" : "S";
+            _label.Color = Ui.Text;
+            _label.FakeBoldText = true;
+            float tw = _label.MeasureText(letter);
+            canvas.DrawText(letter, (float)(r.Left + r.Right) / 2 - tw / 2, (float)(r.Top + r.Bottom) / 2 + _label.TextSize * 0.35f, _label);
+        }
+        var solo = _layout.ButtonRect(index, LaneButton.Solo);
+        _label.FakeBoldText = false;
+        _label.Color = track.Heard ? Ui.Text : Ui.Dim;
+        string name = track.Name;
+        float room = Width - (float)solo.Right - Ui.Dp(context, 16);
+        if (_label.MeasureText(name) > room)
+        {
+            while (name.Length > 1 && _label.MeasureText(name + "…") > room) name = name[..^1];
+            name += "…";
+        }
+        canvas.DrawText(name, (float)solo.Right + Ui.Dp(context, 10), top + (float)_layout.HeaderHeight / 2 + _label.TextSize * 0.35f, _label);
+    }
+
+    private void DrawWave(Canvas canvas, ClipVisual clip, double x0, double x1, float mid, float half, int rate, bool heard)
     {
         // Whole pixel columns inside the clip, each drawn down its centre: a line between two columns
         // is smeared over both and the waveform goes pale.
@@ -337,7 +449,7 @@ internal sealed class TimelineView : View
             if (y2 - y1 < 1) { y1 -= 0.5f; y2 += 0.5f; }
             _points[n++] = x; _points[n++] = y1; _points[n++] = x; _points[n++] = y2;
         }
-        _wave.Color = clip.Muted ? Ui.WaveMuted : Ui.Wave;
+        _wave.Color = heard ? Ui.Wave : Ui.WaveMuted;
         canvas.DrawLines(_points, 0, n, _wave);
     }
 }

@@ -25,6 +25,10 @@ internal static class Ui
     public static readonly Color Button = Color.ParseColor("#2A2F3A");
     public static readonly Color ButtonOn = Color.ParseColor("#3E7BFA");
     public static readonly Color Danger = Color.ParseColor("#E5484D");
+    public static readonly Color MuteOn = Color.ParseColor("#F76B15");
+    public static readonly Color SoloOn = Color.ParseColor("#30A46C");
+    public static readonly Color LaneSilent = Color.ParseColor("#15171C");
+    public static readonly Color Window = Color.Argb(60, 255, 255, 255);
 
     public static float Dp(Context context, float dp)
         => TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, context.Resources!.DisplayMetrics);

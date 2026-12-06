@@ -69,4 +69,12 @@
          Runtime and TagLib stay out. -->
     <PackageReference Include="NAudio.Core" Version="3.1.0" />
   </ItemGroup>
+
+  <!-- LAME's MP3 encoder (2026-12-05), one library per processor, built outside the repository by
+       scripts/android/build-lame.ps1; build-apk.ps1 says where (BenchmixLameDir). A build without
+       it still builds, and its MP3 export says the encoder is missing. -->
+  <ItemGroup Condition="'$(BenchmixLameDir)' != ''">
+    <AndroidNativeLibrary Include="$(BenchmixLameDir)arm64-v8a\libmp3lame.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="$(BenchmixLameDir)x86_64\libmp3lame.so" Abi="x86_64" />
+  </ItemGroup>
 </Project>

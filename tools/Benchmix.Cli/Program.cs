@@ -14,6 +14,7 @@ try
         case "analyze": return Analyze(args.Skip(1).ToArray());
         case "mashup": return Mashup(args.Skip(1).ToArray());
         case "excerpt": return Excerpt(args.Skip(1).ToArray());
+        case "decode": return Decode(args.Skip(1).ToArray());
         default: Usage(); return 1;
     }
 }
@@ -52,6 +53,10 @@ static void Usage()
       benchmix excerpt <in> <out> [--start S] [--seconds N] [--mp3]
           Cut a short piece out of any audio file. Handy for sharing a clip
           without sending a 45 MB WAV.
+
+      benchmix decode <in> <out.wav> --rate R
+          Decode any audio file as the app does, to a 32-bit float WAV at R Hz:
+          no fades, no limiter, nothing added. For measuring a file, not listening.
     """);
 }
 
@@ -235,6 +240,17 @@ static int Excerpt(string[] args)
 
     var info = new FileInfo(outPath);
     Console.WriteLine($"{outPath}  {result.Seconds:F1}s  {info.Length / 1024.0 / 1024.0:F1} MB");
+    return 0;
+}
+
+static int Decode(string[] args)
+{
+    if (args.Length < 4 || args[2] != "--rate") { Console.Error.WriteLine("decode: need <in> <out.wav> --rate R"); return 1; }
+    int rate = int.Parse(args[3]);
+    var clip = AudioClip.Load(args[0], rate);
+    using (var writer = new NAudio.Wave.WaveFileWriter(args[1], NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(rate, 2)))
+        writer.WriteSamples(clip.Samples, 0, clip.Samples.Length);
+    Console.WriteLine($"{args[1]}  {clip.DurationSeconds:F3}s at {rate} Hz");
     return 0;
 }
 

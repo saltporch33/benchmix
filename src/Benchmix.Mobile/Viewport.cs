@@ -45,6 +45,7 @@ public sealed class Viewport
         PixelsPerSecond = Math.Clamp(PixelsPerSecond * factor, MinPixelsPerSecond, MaxPixelsPerSecond);
         ScrollSeconds = at - x / PixelsPerSecond;
         ClampScroll();
+        _following = false;
     }
 
     /// <summary>Moves what is on screen by <paramref name="dx"/> pixels: positive drags the timeline to the right.</summary>
@@ -52,6 +53,64 @@ public sealed class Viewport
     {
         ScrollSeconds -= dx / PixelsPerSecond;
         ClampScroll();
+        _following = false;
+    }
+
+    // ---------------------------------------------------------------- the overview (2026-12-05)
+
+    /// <summary>Room either side of the overview strip, so its ends can be touched.</summary>
+    public double OverviewPadPixels { get; set; } = 24;
+
+    /// <summary>How much time the overview strip spans: the whole project, a little more, and never less than a second.</summary>
+    public double OverviewSeconds => Math.Max(1, LengthSeconds * 1.02);
+
+    /// <summary>Where a moment is in the overview strip.</summary>
+    public double OverviewXOf(double seconds)
+        => OverviewPadPixels + seconds / OverviewSeconds * Math.Max(1, WidthPixels - 2 * OverviewPadPixels);
+
+    /// <summary>The moment at a point of the overview strip, kept within the project.</summary>
+    public double OverviewSecondsAt(double x)
+        => Math.Clamp((x - OverviewPadPixels) / Math.Max(1, WidthPixels - 2 * OverviewPadPixels) * OverviewSeconds, 0, Math.Max(0, LengthSeconds));
+
+    /// <summary>Brings a moment to the middle of the screen at the zoom there is: where a touch on the overview goes.</summary>
+    public void CenterOn(double seconds)
+    {
+        Place(seconds, WidthPixels / 2);
+        _following = false;
+    }
+
+    // ---------------------------------------------------------------- following the playhead
+
+    private bool _wasPlaying, _following;
+
+    /// <summary>
+    /// Keeps the playhead in view while playing, a page at a time: when it reaches the right-hand
+    /// edge it comes back to the left. Pressing play with it out of view brings it in. A scroll,
+    /// a zoom or the overview while playing is left alone (2026-12-05): before, the next frame
+    /// pulled the view straight back to the playhead, so nothing could be looked at while
+    /// listening. Following starts again once the playhead is back in view.
+    /// </summary>
+    /// <param name="holding">A clip or a clip's end is under a finger: the view stays put, or it would slide under the clip.</param>
+    /// <returns>True when the view moved.</returns>
+    public bool Follow(double playheadSeconds, bool playing, bool holding = false)
+    {
+        if (!playing) { _wasPlaying = false; return false; }
+        if (holding) { _wasPlaying = true; _following = false; return false; }
+        double x = XOf(playheadSeconds), right = WidthPixels * 0.92;
+        bool moved = false;
+        if (!_wasPlaying)
+        {
+            _wasPlaying = true;
+            if (x < 0 || x > right) { Place(playheadSeconds, WidthPixels * 0.12); moved = true; }
+        }
+        else if (_following && x > right)
+        {
+            Place(playheadSeconds, WidthPixels * 0.12);
+            moved = true;
+        }
+        x = XOf(playheadSeconds);
+        _following = x >= 0 && x <= right;
+        return moved;
     }
 
     /// <summary>Puts <paramref name="seconds"/> at <paramref name="x"/>.</summary>
