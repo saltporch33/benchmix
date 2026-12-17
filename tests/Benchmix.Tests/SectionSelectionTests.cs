@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Selecting several sections at once (Daniel, 2026-10-03): the range a Shift+click covers, and
+/// Selecting several sections at once (the owner, 2026-10-03): the range a Shift+click covers, and
 /// deleting the selection in one go. The source is a ramp, as everywhere else, though nothing here
 /// renders — these are about which sections are chosen and that the rest stay put.
 /// </summary>

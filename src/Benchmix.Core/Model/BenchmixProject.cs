@@ -19,10 +19,10 @@ public sealed class BenchmixProject
     /// 3 added <see cref="TrackModel.Ramps"/>, tempo ramps (2026-10-11). An older build refuses a
     /// version 3 file rather than opening it, dropping its ramps without a word and saving over them.
     /// 4 added <see cref="TrackModel.Warps"/>, warp markers (2026-10-18), for the same reason.
-    /// 5 added <see cref="Tabs"/> (2026-10-27, Daniel: tabs "like an excel workbook", each its own
+    /// 5 added <see cref="Tabs"/> (2026-10-27, the owner: tabs "like an excel workbook", each its own
     /// arrangement): the tracks, the project tempo and the listening loop moved into a tab. An older
     /// build refuses a version 5 file rather than opening only one of its tabs and saving over the rest.
-    /// 6 added <see cref="ClipModel.CrossfadeSeconds"/> (2026-10-28, Daniel: "the crossfade thingy
+    /// 6 added <see cref="ClipModel.CrossfadeSeconds"/> (2026-10-28, the owner: "the crossfade thingy
     /// when im splicing a clip into another one… a very narrow tall X"): a chosen crossfade length
     /// at a splice. An older build refuses a version 6 file rather than opening it with every splice
     /// back at 5 ms and saving over the lengths.
@@ -47,7 +47,7 @@ public sealed class BenchmixProject
     public int CurrentTabIndex { get; set; }
 
     /// <summary>
-    /// Each song's fingerprint by its path (2026-10-28, Daniel's "if I ever rename the source sound
+    /// Each song's fingerprint by its path (2026-10-28, the owner's "if I ever rename the source sound
     /// files"): the file's size and a hash of its first 256 KB, taken when the song is added and at
     /// every save (<c>SourceRelinker</c>). When a song is not where the project says, a file next to
     /// the project with the same fingerprint is it, whatever it is called now. A lookup table only:
@@ -191,7 +191,7 @@ public sealed class ClipModel
 
     /// <summary>
     /// How long the crossfade is where this section starts on the very frame the one before it ends
-    /// (2026-10-28, Daniel: "the crossfade thingy… a very narrow tall X"). 0 is the standard 5 ms
+    /// (2026-10-28, the owner: "the crossfade thingy… a very narrow tall X"). 0 is the standard 5 ms
     /// every such join has had since 2026-09-24; anything else is the length he picked from the
     /// lane's menu. It belongs to this section's start, and does nothing where that start is a seam,
     /// a gap, or has a fade of its own — the engine's rule (<c>ClipTimeline.ButtJoinAfter</c>), which
@@ -200,7 +200,7 @@ public sealed class ClipModel
     public double CrossfadeSeconds { get; set; }
 
     /// <summary>
-    /// Silenced in place (Daniel, 2026-10-28: "retain looped sections on timeline but gray them out
+    /// Silenced in place (the owner, 2026-10-28: "retain looped sections on timeline but gray them out
     /// to temporarily deactivate them"). The section keeps its place and its audio; the engine plays
     /// a gap where it is, and the lane draws it faded. Version 7 of the file: an older Benchmix
     /// would play it, so it refuses the file instead.
@@ -229,7 +229,7 @@ public sealed class TrackModel
     public List<ClipModel> Clips { get; set; } = new();
 
     /// <summary>
-    /// Tempo ramps (Daniel, 2026-10-11): spans of the timeline over which the track's tempo goes in a
+    /// Tempo ramps (the owner, 2026-10-11): spans of the timeline over which the track's tempo goes in a
     /// straight line, in BPM, from whatever it plays at the start to <see cref="TempoRamp.ToSpeed"/>,
     /// and holds there after. In order, never overlapping. A ramp sits on the timeline, not on the
     /// audio: moving a section under it changes the tempo it plays at, and editing a ramp moves every
@@ -238,7 +238,7 @@ public sealed class TrackModel
     public List<TempoRamp> Ramps { get; set; } = new();
 
     /// <summary>
-    /// Warp markers (Daniel, 2026-10-18): each pins a point of the track's audio — a beat — to the
+    /// Warp markers (the owner, 2026-10-18): each pins a point of the track's audio — a beat — to the
     /// moment it should be heard, and the audio between two markers is spread evenly to fit. They sit
     /// on the audio, in the track's own timebase, so turning TEMPO or adding a ramp carries them
     /// along with the beats they are on; but they belong to the track, not to a section, so a
@@ -332,7 +332,7 @@ public sealed class TrackModel
 }
 
 /// <summary>
-/// One tempo ramp (Daniel, 2026-10-11): from whatever the track plays at <paramref name="StartSeconds"/>
+/// One tempo ramp (the owner, 2026-10-11): from whatever the track plays at <paramref name="StartSeconds"/>
 /// to <paramref name="ToSpeed"/> at <paramref name="EndSeconds"/>, in a straight line — straight in
 /// BPM, since BPM is the song's tempo times the speed — then holding there. Timeline seconds, on
 /// whole frames. The start's tempo is never stored, so the tempo can never jump where a ramp begins.
@@ -340,7 +340,7 @@ public sealed class TrackModel
 public sealed record TempoRamp(double StartSeconds, double EndSeconds, double ToSpeed);
 
 /// <summary>
-/// One warp marker (Daniel, 2026-10-18): the audio at <paramref name="TrackSeconds"/> — a point of the
+/// One warp marker (the owner, 2026-10-18): the audio at <paramref name="TrackSeconds"/> — a point of the
 /// track's own timebase, as <see cref="ClipModel.TrackStartSeconds"/>, on a whole frame — plays at the
 /// moment the track's tempo (the TEMPO knob and its ramps, before any warp) has carried it to
 /// <paramref name="TempoSeconds"/>. A marker nobody has moved has the two equal, and changes nothing.

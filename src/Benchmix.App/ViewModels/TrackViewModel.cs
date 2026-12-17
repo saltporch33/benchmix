@@ -130,7 +130,7 @@ public sealed partial class TrackViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmpty));
     }
 
-    // ---- a marked stretch (Daniel, 2026-10-12) ----
+    // ---- a marked stretch (the owner, 2026-10-12) ----
 
     /// <summary>
     /// The stretch marked on this track in MARK MODE, in its own frames, [Start, End); null when
@@ -174,7 +174,7 @@ public sealed partial class TrackViewModel : ObservableObject
         OnPropertyChanged(nameof(MarkVisual));
     }
 
-    // ---- tempo ramps (Daniel, 2026-10-11) ----
+    // ---- tempo ramps (the owner, 2026-10-11) ----
 
     /// <summary>What the lane draws for this track's tempo ramps, as one immutable array: placed ones in order, then one being placed.</summary>
     public IReadOnlyList<Controls.RampVisual> RampVisuals { get; private set; } = Array.Empty<Controls.RampVisual>();
@@ -214,7 +214,7 @@ public sealed partial class TrackViewModel : ObservableObject
         OnPropertyChanged(nameof(RampVisuals));
     }
 
-    // ---- warp markers (Daniel, 2026-10-18) ----
+    // ---- warp markers (the owner, 2026-10-18) ----
 
     /// <summary>
     /// What the lane draws for this track's warp markers, as one immutable array, in order. A marker

@@ -16,7 +16,7 @@ public sealed record OutputDeviceInfo(string Id, string Name, bool IsDefault);
 /// drift apart.
 ///
 /// <para>
-/// It follows Windows' choice of output (Daniel, 2026-10-12): Bluetooth headphones disconnected
+/// It follows Windows' choice of output (the owner, 2026-10-12): Bluetooth headphones disconnected
 /// mid-song, playback carries on through the speakers from the same moment, and back again when
 /// they reconnect. Until then the stream died with the device and only a restart brought sound
 /// back. An output at another rate than the mix is fed through a <see cref="DeviceRateConverter"/>.

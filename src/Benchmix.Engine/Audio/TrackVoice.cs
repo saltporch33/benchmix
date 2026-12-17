@@ -26,7 +26,7 @@ public enum StretchMode
 /// The signal chain is <c>clips -> stretch -> EQ -> gain/pan -> mix</c>, and it is the <b>same
 /// chain for live preview and for the final render</b>. Spike 01 measured ~150x realtime
 /// headroom on this machine's CPU even on the high-quality preset, which removed the usual
-/// reason editors keep two different signal paths. What Daniel hears while turning a knob is
+/// reason editors keep two different signal paths. What the owner hears while turning a knob is
 /// what lands in the exported file.
 ///
 /// <para>
@@ -73,7 +73,7 @@ public sealed class TrackVoice : IDisposable
     private double _inCarry;            // fractional input frames owed to the stretcher
     private bool _needsPrime = true;
 
-    // The tempo for the block being rendered: one speed, or a map with tempo ramps (Daniel,
+    // The tempo for the block being rendered: one speed, or a map with tempo ramps (the owner,
     // 2026-10-11), taken from the placement once per block, so a change lands between blocks and
     // never part-way through one.
     private TempoMap _map = TempoMap.Constant(1.0);

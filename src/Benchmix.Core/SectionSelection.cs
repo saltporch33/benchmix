@@ -3,7 +3,7 @@ using Benchmix.Core.Model;
 namespace Benchmix.Core;
 
 /// <summary>
-/// Selecting more than one section at once (Daniel, 2026-10-03): the range a Shift+click covers,
+/// Selecting more than one section at once (the owner, 2026-10-03): the range a Shift+click covers,
 /// the sections a selection box touches (2026-10-11), and deleting the lot. Ctrl+click needs
 /// nothing here — it flips one section in or out.
 /// </summary>
@@ -43,7 +43,7 @@ public static class SectionSelection
     }
 
     /// <summary>
-    /// The sections a selection box covers (Daniel, 2026-10-11): on every track from
+    /// The sections a selection box covers (the owner, 2026-10-11): on every track from
     /// <paramref name="firstTrack"/> to <paramref name="lastTrack"/>, every section the box
     /// <b>touches</b>, even partly — the Windows desktop's rule, where Shift+click takes only what is
     /// wholly inside. Sections are [start, end): a box ending exactly where a section starts does not
@@ -97,7 +97,7 @@ public static class SectionSelection
     // ---------------------------------------------------------------- several at once: copy, paste, repeat (2026-10-29)
 
     /// <summary>
-    /// What Copy and Cut hold when several sections are selected (Daniel, 2026-10-27: "MUST be
+    /// What Copy and Cut hold when several sections are selected (the owner, 2026-10-27: "MUST be
     /// able to select multiple clips to copy/paste them"): the sections as they lie, in rows. The
     /// group starts where its earliest section starts on the timeline; that section's row measures
     /// from its exact frame, every other row from the same moment through its own map, so a seam

@@ -19,7 +19,7 @@ namespace Benchmix.Phone.Platform;
 /// An MP3 goes to the decoder many frames to a packet (2026-12-05). Since Android 10 the decoders
 /// run in a process of their own, and every packet goes there and back; the decoder takes one
 /// packet at a time, so one MP3 frame a packet meant one round trip for every 26 ms of song. A
-/// four-minute MP3 took about twenty seconds to open on a Galaxy A54 (his report, 2026-12-05), and
+/// four-minute MP3 took about twenty seconds to open on his phone (his report, 2026-12-05), and
 /// 32 s of MP3 decoded at 7 times real time on the test phone. Keeping several packets queued did
 /// not change that; 48 frames to a packet made it 150 to 200 times. A phone whose decoder does not
 /// decode every frame of such a packet is found out first, on the file itself, and is fed one

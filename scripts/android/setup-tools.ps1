@@ -169,7 +169,7 @@ try {
             $avdmanager = Join-Path $sdk 'cmdline-tools\latest\bin\avdmanager.bat'
             & cmd.exe /c "echo no| `"$avdmanager`" create avd -n $PhoneName -k `"$EmulatorImage`" --force" 2>&1 | Select-Object -Last 3 | ForEach-Object { Add-Content -Path $Log -Value "    $_" -Encoding utf8 }
             if (-not (Test-Path $avd)) { throw 'avdmanager did not create the test phone' }
-            # The Galaxy A54's screen: 1080 x 2340 at 420 dpi. No sound hardware at all.
+            # His phone's screen: 1080 x 2340 at 420 dpi. No sound hardware at all.
             $config = Join-Path $Tools "avd\$PhoneName.avd\config.ini"
             $lines = Get-Content $config | Where-Object { $_ -notmatch '^(hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.audioInput|hw\.audioOutput|hw\.keyboard|disk\.dataPartition\.size|showDeviceFrame)\s*=' }
             $lines += 'hw.lcd.width = 1080', 'hw.lcd.height = 2340', 'hw.lcd.density = 420', 'hw.ramSize = 2048', 'hw.audioInput = no',

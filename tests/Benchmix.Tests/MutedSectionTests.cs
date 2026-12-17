@@ -7,7 +7,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Muting a section in place (Daniel, 2026-10-28: "retain looped sections on timeline but gray them
+/// Muting a section in place (the owner, 2026-10-28: "retain looped sections on timeline but gray them
 /// out to temporarily deactivate them"; built 2026-10-29). A muted section is a gap to the engine
 /// and stays in the file. The source is a ramp, as everywhere else.
 /// </summary>

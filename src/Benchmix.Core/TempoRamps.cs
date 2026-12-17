@@ -5,7 +5,7 @@ using Benchmix.Engine.Audio;
 namespace Benchmix.Core;
 
 /// <summary>
-/// A track's tempo ramps (Daniel, 2026-10-11): spans of the timeline over which its tempo changes
+/// A track's tempo ramps (the owner, 2026-10-11): spans of the timeline over which its tempo changes
 /// in a straight line. See <see cref="TrackModel.Ramps"/>.
 /// </summary>
 public static class TempoRamps

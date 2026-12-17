@@ -2,7 +2,7 @@
 
 Run 2026-09-16. Code in `spikes/03-analysis/`.
 
-Daniel chose *"Detect both, suggest the match"*, so this had to be measured rather than
+The owner chose *"Detect both, suggest the match"*, so this had to be measured rather than
 assumed. The project's own standing lesson applies: **calibrate any detector against known
 ground truth before believing it.**
 

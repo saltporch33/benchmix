@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// A track whose tempo changes over time (tempo ramps, Daniel, 2026-10-11), rendered through the
+/// A track whose tempo changes over time (tempo ramps, the owner, 2026-10-11), rendered through the
 /// real voice. Where each moment of the song should come out is worked out from the integral
 /// written in <see cref="F"/> — never from the tempo map — and measured on the audio, as
 /// <c>StretchLatencyTests</c> does for one speed.

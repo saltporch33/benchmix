@@ -98,7 +98,7 @@ public sealed class MixGraph : IDisposable
     /// <summary>
     /// Longest timeline position any track that can be heard reaches, in frames. A track that is
     /// muted — by its own M, or because another track is soloed — does not count. This is where a
-    /// render ends (Daniel, 2026-10-27): the file does not run on in silence to the end of a track
+    /// render ends (the owner, 2026-10-27): the file does not run on in silence to the end of a track
     /// nobody can hear.
     /// </summary>
     public long AudibleLengthFrames

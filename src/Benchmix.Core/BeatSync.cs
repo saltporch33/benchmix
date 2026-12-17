@@ -10,7 +10,7 @@ namespace Benchmix.Core;
 public sealed record SyncPlan(bool Ok, long Frames, string Message, double Confidence = 0);
 
 /// <summary>
-/// Sync (Daniel, 2026-10-28: "after bpm matching, also an automated snap button that realigns to
+/// Sync (the owner, 2026-10-28: "after bpm matching, also an automated snap button that realigns to
 /// match peaks like kicks and snares… typically called 'sync'"; built 2026-10-29): slides a track
 /// along the timeline so its beats land on another track's, by less than half a beat either way.
 ///

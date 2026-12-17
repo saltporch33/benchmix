@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Copying, cutting, deleting and repeating a marked stretch of a track (Daniel, 2026-10-12):
+/// Copying, cutting, deleting and repeating a marked stretch of a track (the owner, 2026-10-12):
 /// "visually demarcate a start and end point within a track and copy, or cut, and then paste that
 /// chunk elsewhere". On a ramp source (value == position), so where every frame came from is in the
 /// audio, and wherever it matters a render of the edit is checked against a render of the original.

@@ -9,7 +9,7 @@ public readonly record struct BeatPhaseResult(double Seconds, double Confidence,
 /// <summary>
 /// Finds where the beats fall in a stretch of audio whose tempo is roughly known. A comb that sums
 /// the onset envelope at every beat period, slid through one period, peaks where the beats are.
-/// Built for Sync (Daniel, 2026-10-28: "an automated snap button that realigns to match peaks like
+/// Built for Sync (the owner, 2026-10-28: "an automated snap button that realigns to match peaks like
 /// kicks and snares"), 2026-10-29.
 ///
 /// <para>

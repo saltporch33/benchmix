@@ -24,7 +24,7 @@ His list, verbatim:
 9. solo / muting of tracks including mixdown of only the solo'd tracks (and ends at last audible track)
 
 So there is no tempo or pitch change, no EQ, no stem splitting and no tag writing on the phone. The
-phone it is built for is a Galaxy A54 5G on Android 16. iOS may follow.
+phone it is built for is his own, on Android 16. iOS may follow.
 
 | Milestone | What it adds | State |
 | --- | --- | --- |

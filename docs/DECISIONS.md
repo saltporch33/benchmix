@@ -1,11 +1,11 @@
 # Benchmix — decisions log
 
 Every entry records who decided, when, and (for the user's decisions) his own words.
-Nothing is attributed to Daniel here unless it is quoted verbatim with a date.
+Nothing is attributed to the owner here unless it is quoted verbatim with a date.
 
 ## 2026-09-16 — what the tool is
 
-Daniel, opening the project:
+The owner, opening the project:
 
 > "I've used audacity before to create mashups of songs. It's free and very capable, but I
 > only need a few small features: speed adjustment that doesn't change pitch; pitch
@@ -138,7 +138,7 @@ instrumental keeps all the HF), and separation holds the whole song in memory.
 
 ## 2026-09-24 — empty tracks, paste target, dragging between tracks, loop mode, snapping
 
-Daniel, 2026-09-24, verbatim:
+The owner, 2026-09-24, verbatim:
 
 > "1. allow me to add empty tracks.
 > 2. pasting audio should land on the selected track and at the current playhead
@@ -164,7 +164,7 @@ is recorded here to be reversible.
 | In loop mode the edge moves in **whole repeats**; **Ctrl** gives part of a repeat. A part-repeat on the right is the section's head, on the left its tail, so the loop stays in phase. | Whole repeats is the loop equivalent of snapping; Ctrl is "manual granular control" everywhere else. |
 | **A run of repeats is one loop.** Grabbing the outer end of an existing loop lengthens or shortens all of it. The edge *between* two repeats is not a loop handle — pressing there moves that repeat. | Otherwise grabbing the end of a four-repeat loop and dragging back would start a new loop of the last repeat and never shrink the old one; and grabbing an inner edge would collapse every repeat beyond it the moment the drag began. |
 | Loop repeats overwrite what they run over, but only when the drag ends there: pulling the edge back during the same drag gives it back. | Same rule as Ctrl+D, without punishing a drag that overshoots. |
-| Labelled **LOOP MODE**, with a tooltip saying it is not the Shift-drag listening loop. | Daniel called it "loop" mode. CLAUDE.md already warns that "loop" means two things; this is the hand-built kind. |
+| Labelled **LOOP MODE**, with a tooltip saying it is not the Shift-drag listening loop. | The owner called it "loop" mode. CLAUDE.md already warns that "loop" means two things; this is the hand-built kind. |
 | Every drag (move, trim, loop) is now **one undo step**. | Clip drags were not undoable at all before — the drag code never recorded an undo point. |
 
 ## 2026-09-24 — defects found while building it
@@ -248,7 +248,7 @@ It is flagged as its own task.
 
 ## 2026-09-24 — verification runs must not interrupt him
 
-Daniel, 2026-09-24, verbatim: *"is there a way that you can work on this without interrupting
+The owner, 2026-09-24, verbatim: *"is there a way that you can work on this without interrupting
 whatever else i'm doing on my computer? I keep getting interrupted by you opening and closing the
 app, playing songs, etc."* — and, when that was first read as "stop": *"no no, i dont want you to
 stop. I was just asking if it was possible"*.
@@ -262,7 +262,7 @@ stop. I was just asking if it was possible"*.
 
 ## 2026-10-03 — several sections at once, the Delete key, tooltips
 
-Daniel, 2026-10-03, verbatim:
+The owner, 2026-10-03, verbatim:
 
 > "please add:
 > * tooltips w/short explanations over buttons
@@ -289,7 +289,7 @@ An adversarial review of the change (five lenses, every finding handed to a skep
 
 ## 2026-10-03 — defects found while rewriting the user guide
 
-Daniel, 2026-10-03, verbatim: *"the split vocals instrumental feature does nothing."* and *"I don't
+The owner, 2026-10-03, verbatim: *"the split vocals instrumental feature does nothing."* and *"I don't
 need music lessons on how to make songs mix nicely. I need the How To section to give click here
 click there instructions."* Writing click-by-click steps meant checking what every click really
 does, and that turned up defects the guide would otherwise have had to warn about mid-recipe.
@@ -311,7 +311,7 @@ the end of `--buttontest`, each run against a staged build with the old code fir
 
 ## 2026-10-11 — bar snapping off
 
-Daniel asked for seven features on 2026-10-11, and when asked how a tempo ramp should be set up
+The owner asked for seven features on 2026-10-11, and when asked how a tempo ramp should be set up
 he added, verbatim: *"Secondly I don't want bars, and come to think of it, please disable bar
 snapping (but retain the snapping of clips next to each other to avoid overlap and gaps. Retain
 ctrl+drag for me to override that though)."* He also asked that the work be done one feature at a
@@ -327,7 +327,7 @@ monitor and manage token usage"*. This is the first one; the others are recorded
 ## 2026-10-11 — a click of the scroll wheel stops
 *Superseded 2026-10-28: a click now pauses exactly where the playhead is, and the jump back to where play started is the double-click. See "2026-10-28 — the wheel click pauses in place" below.*
 
-Daniel, 2026-10-11, verbatim: *"5. clicking the mouse 3 button (clicking the scroll wheel) stops
+The owner, 2026-10-11, verbatim: *"5. clicking the mouse 3 button (clicking the scroll wheel) stops
 play"*. Asked what it should do, he chose the offered option "Stop, jump back", which was described
 to him as: "Stops, and the playhead jumps back to where you started playing (for example, where you
 double-clicked). Press Space to hear the same bit again." (The option's words, not his.)
@@ -341,7 +341,7 @@ double-clicked). Press Space to hear the same bit again." (The option's words, n
 
 ## 2026-10-11 — double-click to play from there
 
-Daniel, 2026-10-11, verbatim: *"6. double clicking anywhere starts play from that location of the
+The owner, 2026-10-11, verbatim: *"6. double clicking anywhere starts play from that location of the
 playhead"*. Read as "the playhead goes to where I double-click, and plays" — what a double-click on
 the ruler already did.
 
@@ -356,7 +356,7 @@ the ruler already did.
 
 ## 2026-10-11 — renaming a track, and Space as a bare key
 
-Daniel, 2026-10-11, verbatim: *"3. rename tracks"*.
+The owner, 2026-10-11, verbatim: *"3. rename tracks"*.
 
 | Decision | Why |
 | --- | --- |
@@ -370,14 +370,14 @@ Daniel, 2026-10-11, verbatim: *"3. rename tracks"*.
 | **A held Delete or Space inside a text box now repeats as typing does.** | The repeat used to be swallowed before the focus was checked, so holding Delete in PROJECT BPM removed one character. |
 
 Found on the way: in a scripted run the gestures read the **real** keyboard's Ctrl, Shift and Alt
-whenever a check had not scripted them. Run while Daniel was typing, a Ctrl he happened to be
+whenever a check had not scripted them. Run while the owner was typing, a Ctrl he happened to be
 holding turned snapping off, made double-clicks into two Ctrl+clicks and left Space unhandled —
 13 gesture checks failed at once, on a build that had just passed. A scripted run now never reads
 the keyboard; the same build then passed all 115.
 
 ## 2026-10-11 — dragging a track up or down
 
-Daniel, 2026-10-11, verbatim: *"4. click and drag tracks to reorder them up and down"*.
+The owner, 2026-10-11, verbatim: *"4. click and drag tracks to reorder them up and down"*.
 
 | Decision | Why |
 | --- | --- |
@@ -390,7 +390,7 @@ Daniel, 2026-10-11, verbatim: *"4. click and drag tracks to reorder them up and 
 
 ## 2026-10-11 — the selection box
 
-Daniel, 2026-10-11, verbatim: *"2. Left click + dragging the mouse should create a classic windows
+The owner, 2026-10-11, verbatim: *"2. Left click + dragging the mouse should create a classic windows
 square lasso thingy (like onwindows desktop that allows you to drag a box to select multiple desktop
 icons) that allows me to select clips"*.
 
@@ -406,7 +406,7 @@ icons) that allows me to select clips"*.
 
 ## 2026-10-11 — dragging several sections at once
 
-Daniel, 2026-10-11, verbatim: *"1. While having multiple clips selected, I should be able to click
+The owner, 2026-10-11, verbatim: *"1. While having multiple clips selected, I should be able to click
 any one of them and then drag the group around. If all are just one a single track, then i should be
 able to drag left, right, or onto different tracks. If multiple clips span different tracks, then
 they should just be able to be dragged left or right."*
@@ -429,7 +429,7 @@ they should just be able to be dragged left or right."*
 
 ## 2026-10-11 — tempo ramps, part 1: the sound engine
 
-Daniel, 2026-10-11, verbatim: *"7. This one may be more difficult: I want to be able to have a
+The owner, 2026-10-11, verbatim: *"7. This one may be more difficult: I want to be able to have a
 track's tempo change over a span of time. THis would allow me to, for example, mix two songs that
 are 110 vs 120bpm. I'd slowly increase the first song to 115bpm, then mix into the next song which I
 have start at 115, and then slowly increase that song up to its true bp[m of 120."*
@@ -484,7 +484,7 @@ goes up. Everything else here is a default he can change.
 
 ## 2026-10-12 — a dropped section overwrites what it lands on: his choice
 
-Trying out the 2026-10-11 features, Daniel, verbatim: *"i actually LOVE the existing functionality when I DO overlap a clip onto another, the clip i’m actively dragging overrides the portion of the clip i dragged it over onto, as proven when I then move the clips apart again and see that the underlying clip is now trimmed. So please, DONT REMOVE THAT…. i was thinking it was an unintentional function you created, so if you ever flag it as a bug, do not “fix” it or recommend fixing it."*
+Trying out the 2026-10-11 features, the owner, verbatim: *"i actually LOVE the existing functionality when I DO overlap a clip onto another, the clip i’m actively dragging overrides the portion of the clip i dragged it over onto, as proven when I then move the clips apart again and see that the underlying clip is now trimmed. So please, DONT REMOVE THAT…. i was thinking it was an unintentional function you created, so if you ever flag it as a bug, do not “fix” it or recommend fixing it."*
 
 | Decision | Why |
 | --- | --- |
@@ -492,7 +492,7 @@ Trying out the 2026-10-11 features, Daniel, verbatim: *"i actually LOVE the exis
 
 ## 2026-10-12 — the wheel over the ruler moves the playhead; a double-click of it goes to 0:00
 
-Daniel, 2026-10-12, verbatim: *"scroll wheel scrubs (if scrubs means just seeking back and forth on
+The owner, 2026-10-12, verbatim: *"scroll wheel scrubs (if scrubs means just seeking back and forth on
 the rule, i.e. fastforward or rewind"*. Asked where, he chose the offered option "Wheel over the
 ruler" (offered as: over the ruler, wheel up moves the playhead forward, down moves it back, a small
 step on screen per notch; over the tracks the wheel still scrolls them up and down). These are the
@@ -509,7 +509,7 @@ start point of project, also focuses screen back to true start point (0:00)"*.
 
 ## 2026-10-12 — joining sections back into one
 
-Daniel, 2026-10-12, verbatim: *"need to be able to join two clips, especially after making a split.
+The owner, 2026-10-12, verbatim: *"need to be able to join two clips, especially after making a split.
 sometimes i split to extract just a part of a song, and move it to a diff track, but then I just
 want the original song to go back to normal. Alternatively, perhaps we could improve the actual
 split functionality so I can instead just visually demarcate a start and end point within a track
@@ -527,7 +527,7 @@ as its own feature afterwards.
 
 ## 2026-10-12 — typing a knob's exact value
 
-Daniel, 2026-10-12, verbatim: *"Any knobs that have numbered indicators showing the +/- adjustment....
+The owner, 2026-10-12, verbatim: *"Any knobs that have numbered indicators showing the +/- adjustment....
 give mne the ability to manually type in those numbers. will allow me to really fine tune things. Use
 whatever level of granularity you recommend."*
 
@@ -558,7 +558,7 @@ my approval"*), and said *"review"*. Decisions taken in fixing what it found:
 
 ## 2026-10-12 — marking a stretch to copy, cut, delete or repeat
 
-Daniel, 2026-10-12, verbatim (quoted in full under *joining sections* above): *"perhaps we could
+The owner, 2026-10-12, verbatim (quoted in full under *joining sections* above): *"perhaps we could
 improve the actual split functionality so I can instead just visually demarcate a start and end
 point within a track and copy, or cut, and then paste that chunk elsewhere?"* He chose join first and
 this afterwards, then said *"go for it, do the stretch thing"*. How it works was not discussed with
@@ -637,7 +637,7 @@ He said, verbatim, *"Please review, yes."* Three reviewers and three skeptics we
 
 ## 2026-10-18 — warp markers
 
-Daniel, 2026-10-18, verbatim: *"i believe ableton has a functionality called "warping" that helps to
+The owner, 2026-10-18, verbatim: *"i believe ableton has a functionality called "warping" that helps to
 fine tune and perfect bpm matching, especially between electronically programmed songs vs organic
 songs (which somewhat drift in exact bpm). I think you basically match the bpm as closely as possible
 for starters, then you flag the beats that start to drift apart, and then you click warp to match
@@ -675,7 +675,7 @@ everything else below is a default he can change.
 
 ## 2026-10-27 — solo, one track at a time
 
-Daniel, 2026-10-27, verbatim: *"shouldn’t the “s” button for “solo”
+The owner, 2026-10-27, verbatim: *"shouldn’t the “s” button for “solo”
 mean that only one track can be selected thusly at one time? THat’s the functionality i’d like… but i
 do know in other daw’s, there is the ability to do it like you have it here in this app…. if there’s a
 specific reason for it, let me know, otherwise let’s make it a tgoggle so whichever track i click it
@@ -692,7 +692,7 @@ on, that’s the track it will play solo"*
 
 ## 2026-10-27 — a render holds what can be heard
 
-Daniel, 2026-10-27, verbatim: *"mixdown should only do non-muted or
+The owner, 2026-10-27, verbatim: *"mixdown should only do non-muted or
 selected tracks only"*. Which tracks "selected" means was not discussed with him; soloed is the
 reading taken, and it is a default he can change.
 
@@ -708,7 +708,7 @@ reading taken, and it is a default he can change.
 
 ## 2026-10-27 — snapping to the playhead
 
-Daniel, 2026-10-27, verbatim: *"should be able to snap to play
+The owner, 2026-10-27, verbatim: *"should be able to snap to play
 marker"*. How it should behave beyond that was not discussed with him; everything below is a
 default he can change.
 
@@ -724,7 +724,7 @@ default he can change.
 
 ## 2026-10-27 — scrolling the tracks up and down, and the scroll bars
 
-Daniel, 2026-10-27, verbatim: *"think of possible way to more easily scroll vertically…. currently
+The owner, 2026-10-27, verbatim: *"think of possible way to more easily scroll vertically…. currently
 need to do via scroll bar, or by mouse wheel while overing over the tracks area…. problem is, then
 doing that, if im also hovering over a knob, it adjusts that nob up and down…. possibly ctrl end
 jumps to bottom? ctrl home to top? page up page down to scroll vertically? Although i do really
@@ -743,7 +743,7 @@ which to click and drag"*.
 
 ## 2026-10-27 — duplicate a track
 
-Daniel, 2026-10-27, verbatim: *"duplicate a track with the existing
+The owner, 2026-10-27, verbatim: *"duplicate a track with the existing
 clips on it"*. Nothing beyond that was discussed; the rest is defaults he can change.
 
 | Decision | Why |
@@ -757,7 +757,7 @@ clips on it"*. Nothing beyond that was discussed; the rest is defaults he can ch
 
 ## 2026-10-27 — tabs: separate arrangements in one file
 
-Daniel, 2026-10-27, verbatim, pasted in chat: *"possible to create multiple tabs? use case: I'm
+The owner, 2026-10-27, verbatim, pasted in chat: *"possible to create multiple tabs? use case: I'm
 chopping up a long sound bite into smaller bites and the number of tracks is getting very long.
 Moving them to different tabs that can each contain any number of tracks would be dope, like an
 excel workbook."* Asked whether every tab should still play and render together, he chose *"No,
@@ -780,7 +780,7 @@ he can change.
 
 ## 2026-10-28 — the crossfade X
 
-Daniel, 2026-10-27, verbatim: *"the crossfade thingy when im splicing a clip
+The owner, 2026-10-27, verbatim: *"the crossfade thingy when im splicing a clip
 into another one….on other daw's it looked like a very narrow tall X….basically i think it just did
 a small fraction of a second volume decrease/fade out and fade into the next clip (very very small,
 fraction of second)"*. On 2026-10-28 he picked it as the next item, without saying whether he hears
@@ -801,7 +801,7 @@ below is a default he can change.
 
 ## 2026-10-28 — the status bar is quiet about the transport
 
-Daniel, 2026-10-28, verbatim: *"no need for status message on
+The owner, 2026-10-28, verbatim: *"no need for status message on
 something simple as changing play position. Instead, statyus messages should be for major events,
 and also is especially helpful for reference when I'm about to hit ctrl z to undo, so I know what
 i'm about to take back."* Then: *"Regardless, remove these minor notifications. dont need a reminder
@@ -814,7 +814,7 @@ that i hit play or pause."*
 
 ## 2026-10-28 — the number pad zooms too
 
-Daniel, 2026-10-28, verbatim: *"ctrl 0 on top row numbers works, but didnt work
+The owner, 2026-10-28, verbatim: *"ctrl 0 on top row numbers works, but didnt work
 on keybad on right side of keyboard for some reason (made sure num lock was toggled correctly)"*.
 
 | Decision | Why |
@@ -823,7 +823,7 @@ on keybad on right side of keyboard for some reason (made sure num lock was togg
 
 ## 2026-10-28 — the wheel click pauses in place
 
-Daniel, 2026-10-28, verbatim: *"adjust one click stop functionality. the
+The owner, 2026-10-28, verbatim: *"adjust one click stop functionality. the
 playhead should stop where the playhead currently is at the time of my clicking mouse wheel; it
 should not go to the location of the cursor. This will allow me to listen to a song and hit stop at
 the precise moment i want it to as i listen, so i can identify crucial parts of the song. make
@@ -841,7 +841,7 @@ started."*
 
 ## 2026-10-28 — a project follows its songs
 
-Daniel, 2026-10-28, verbatim, in chat with a screenshot of eight lanes reading `Missing:` after he
+The owner, 2026-10-28, verbatim, in chat with a screenshot of eight lanes reading `Missing:` after he
 had moved a project and its mp3s to another folder: *"got this error, logically, because i moved
 the mp3's and project file into a diff folder. Any way we can make these follow each other? like,
 it looks for the source files in current folder project .benchmix file is located? Buit also
@@ -860,7 +860,7 @@ please do it. i'm not worried about fixing it right this minute though"*.
 
 ## 2026-10-29 — select several tracks; Match BPM to their average; Match key between them
 
-Daniel, 2026-10-28, verbatim: *"need to clarify which song
+The owner, 2026-10-28, verbatim: *"need to clarify which song
 matches to which. Also need a way to remove bpm matching and switch which song matches to which.
 Also, add: ctrl/shift click to select multiple tracks. Then, right click on Match BPM for
 alternative option that matches all selected songs to the average bpm between them all."* And on
@@ -880,7 +880,7 @@ tracks"*. Picked on 2026-10-29 as the first round: *"Round 1: multi-select"*.
 
 ## 2026-10-29 — copy, cut, paste and repeat several sections at once
 
-Daniel, 2026-10-27, verbatim: *"MUST be able to select multiple clips to
+The owner, 2026-10-27, verbatim: *"MUST be able to select multiple clips to
 copy/paste them"*. Picked on 2026-10-29 as the second round, the defaults left to me: *"Start Round
 2: copy and paste several selected sections at once. Use your defaults for pasting across tracks
 and for gaps."*
@@ -899,7 +899,7 @@ and for gaps."*
 
 ## 2026-10-29 — four small things: Save as…, the Ctrl+Z hint, the loop by clicks, Mute section
 
-Daniel, 2026-10-29, after two rounds in a day: *"please go ahead and work through everything as far
+The owner, 2026-10-29, after two rounds in a day: *"please go ahead and work through everything as far
 as you can go, but stop working once you've hit 60% of my fable token cap"*. These four are his
 comments of 2026-10-28, each answered then with a question or an offer he never needed
 to answer; the defaults are mine.
@@ -915,7 +915,7 @@ to answer; the defaults are mine.
 
 ## 2026-10-29 — Sync: a track's beats onto another's
 
-Daniel, 2026-10-28, on Match BPM: *"after bpm mmatching, also an automated
+The owner, 2026-10-28, on Match BPM: *"after bpm mmatching, also an automated
 snap button that realligns to match peaks like kicks and snares? Like how dj software does it.
 typically called "sync" i think. They not only match bpm's but they also move songs on the
 timeline to match them up."* Built in the longer round of 2026-10-29, under his 60% line.
@@ -933,7 +933,7 @@ timeline to match them up."* Built in the longer round of 2026-10-29, under his 
 
 ## 2026-10-29 — MP3 render
 
-Daniel, on *Render to WAV*: *"I want the ability to mixdown and save as
+The owner, on *Render to WAV*: *"I want the ability to mixdown and save as
 a wav (can we offer mp3 as well?) … In fact, please also add mp3 mixdown option to desktop
 version."* Built in the second part of the longer round of 2026-10-29, under his new 75% line.
 
@@ -949,7 +949,7 @@ version."* Built in the second part of the longer round of 2026-10-29, under his
 
 ## 2026-10-29 — autosave, and versions to go back to
 
-Daniel, on autosave: *"given that a user can simply swipe to close an
+The owner, on autosave: *"given that a user can simply swipe to close an
 app, i think autosave on mobile might be necessary, no? If feasible and not costly, I'd also like
 an auto-save + version history functionality on the desktop app."* Built in the second part of the
 longer round of 2026-10-29.
@@ -965,7 +965,7 @@ longer round of 2026-10-29.
 
 ## 2026-10-29 — writing tempo and key into a song's own tags
 
-Daniel, 2026-10-29: *"Write Benchmix's detected tempo and key into a song's
+The owner, 2026-10-29: *"Write Benchmix's detected tempo and key into a song's
 own tags, so Windows Explorer (Beats-per-minute and Initial key columns), Serato and djay show them.
 Only with your yes, per file. … To decide: whether to overwrite tags already there, and key style
 ("Em" or "1A")."* Built in the second part of the longer round of 2026-10-29, the two open questions
@@ -984,7 +984,7 @@ answered by defaults he can overturn.
 
 ## 2026-12-02 — Benchmix for Android: a cut-and-splice editor for the phone
 
-Daniel, 2026-12-02, verbatim: *"I've got an android device, but later can port it to ios"*, to
+The owner, 2026-12-02, verbatim: *"I've got an android device, but later can port it to ios"*, to
 *"process songs sitting on my couch"*; *"I don't need any features for actually mixing multiple
 songs together, i'd do that on my computer - no need for key change, bpm change, etc."*; and *"it
 can basically just be a standalone app, no need to sync to projects within the benchmix desktop

@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Dragging several selected sections at once (Daniel, 2026-10-11). The source is a ramp
+/// Dragging several selected sections at once (the owner, 2026-10-11). The source is a ramp
 /// (value == position), so a section that lands a frame off, or plays the wrong part, shows.
 /// </summary>
 public class GroupMoveTests : IDisposable

@@ -6,12 +6,12 @@ namespace Benchmix.Core;
 /// <param name="Enabled">False while Ctrl is held: the drag goes exactly where the pointer does.</param>
 /// <param name="PixelsPerSecond">Current zoom, so "close" means close on screen rather than in time.</param>
 /// <param name="PlayheadSeconds">
-/// Where the playhead is, when it is a target (Daniel, 2026-10-27: "should be able to snap to play
+/// Where the playhead is, when it is a target (the owner, 2026-10-27: "should be able to snap to play
 /// marker"). Null while playing — it is moving, and a section would jump as it swept past — and for
 /// a drag that must not land on it, such as the far end of a mark that starts there.
 /// </param>
 /// <remarks>
-/// Nothing snaps to bar lines: Daniel asked for bar snapping to go on 2026-10-11 (docs/DECISIONS.md).
+/// Nothing snaps to bar lines: the owner asked for bar snapping to go on 2026-10-11 (docs/DECISIONS.md).
 /// Away from every section edge and the playhead a drag lands exactly where it is dropped. A
 /// section edge wins a tie with the playhead: on the dragged section's own track an edge is taken
 /// to its exact frame, which is what makes a butt join, and the playhead is only ever a position.
@@ -189,7 +189,7 @@ public sealed class SectionMove
                 d = Math.Abs(EndFrom(start) - e.TimelineSeconds);
                 if (d < best && StartForEnd(e.TimelineSeconds) >= 0) { best = d; edge = e; line = e.TimelineSeconds; endOnEdge = true; }
             }
-            // The playhead (Daniel, 2026-10-27), only when it is strictly nearer than every edge: an
+            // The playhead (the owner, 2026-10-27), only when it is strictly nearer than every edge: an
             // edge on this track is taken to its exact frame, and a tie must not cost a butt join.
             if (snap.Playhead is { } p)
             {
@@ -265,7 +265,7 @@ public sealed class SectionMove
 }
 
 /// <summary>
-/// Dragging several selected sections at once (Daniel, 2026-10-11), by the one grabbed.
+/// Dragging several selected sections at once (the owner, 2026-10-11), by the one grabbed.
 ///
 /// <para>
 /// The rule is fixed when the drag starts: all on one track, they go sideways and onto another
@@ -386,7 +386,7 @@ public sealed class GroupMove
                     d = e.TimelineSeconds - e0;
                     if (Math.Abs(d) < best && delta + d >= lowest) { best = Math.Abs(d); shift = d; hit = (m, e, e.TimelineSeconds, true); }
                 }
-                // The playhead (Daniel, 2026-10-27), only when strictly nearer than every edge, as in SectionMove.
+                // The playhead (the owner, 2026-10-27), only when strictly nearer than every edge, as in SectionMove.
                 if (snap.Playhead is { } p)
                 {
                     double d = p - s0;
@@ -595,7 +595,7 @@ public sealed class SectionTrim
         var hit = Snapping.Nearest(_edges, asked, snap);
         double? line = hit?.TimelineSeconds;
         string? what = hit is null ? null : "a section";
-        // The playhead (Daniel, 2026-10-27), only when it is strictly nearer than every edge.
+        // The playhead (the owner, 2026-10-27), only when it is strictly nearer than every edge.
         if (snap.Playhead is { } p && Math.Abs(p - asked) <= snap.RadiusSeconds
             && (hit is not { } nearest || Math.Abs(p - asked) < Math.Abs(nearest.TimelineSeconds - asked)))
         {

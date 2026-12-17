@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// The crossfade X (Daniel, 2026-10-28): "the crossfade thingy when im splicing a clip into another
+/// The crossfade X (the owner, 2026-10-28): "the crossfade thingy when im splicing a clip into another
 /// one….on other daw's it looked like a very narrow tall X….basically i think it just did a small
 /// fraction of a second volume decrease/fade out and fade into the next clip (very very small,
 /// fraction of second)". Every butt join has been crossfaded over 5 ms since 2026-09-24; this is

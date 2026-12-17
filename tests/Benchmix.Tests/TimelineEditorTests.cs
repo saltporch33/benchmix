@@ -275,7 +275,7 @@ public class TimelineEditorTests : IDisposable
     /// <para>
     /// A hand-written file proves the arithmetic; this proves it against a mix somebody actually
     /// built and would notice being wrong. It is a committed fixture rather than a path into
-    /// Daniel's working folder: the first version of this test pinned the live file, and it broke
+    /// the owner's working folder: the first version of this test pinned the live file, and it broke
     /// the moment he opened Benchmix and edited it. A test that fails because the user did some
     /// work is a bad test, and worse, the obvious repair — pasting the new numbers into the
     /// assertions — would have quietly destroyed the only evidence that the migration works.

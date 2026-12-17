@@ -20,7 +20,7 @@ namespace Benchmix.App.Controls;
 /// </param>
 /// <param name="CrossfadeSeconds">
 /// The crossfade at this section's start, in timeline seconds, where it starts on the very frame
-/// the section before ends and the engine fades that one out under it — drawn as the X (Daniel,
+/// the section before ends and the engine fades that one out under it — drawn as the X (the owner,
 /// 2026-10-28). 0 where there is none: a gap, a seam, a faded edge, a first section.
 /// </param>
 public sealed record ClipVisual(
@@ -310,7 +310,7 @@ public sealed class WaveformView : FrameworkElement
             dc.DrawLine(divider, new Point(Math.Round(startX) + 0.5, 0), new Point(Math.Round(startX) + 0.5, h));
         }
 
-        // The crossfade X (Daniel, 2026-10-28: "a very narrow tall X"). Where this section starts on
+        // The crossfade X (the owner, 2026-10-28: "a very narrow tall X"). Where this section starts on
         // the very frame the one before ends, the engine fades that one out under this one, from the
         // join forward for the crossfade's length; the X covers exactly that stretch, the full height
         // of the lane — and never less than 6 px, so the standard 5 ms, a fraction of a pixel at any

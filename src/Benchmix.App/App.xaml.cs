@@ -11,7 +11,7 @@ public partial class App : Application
 
     /// <summary>
     /// A .benchmix project to open as the window comes up: Windows passes it when one is
-    /// double-clicked in Explorer (Daniel, 2026-10-12). Until then it was taken for a song, and
+    /// double-clicked in Explorer (the owner, 2026-10-12). Until then it was taken for a song, and
     /// "could not load" it.
     /// </summary>
     public static string? StartupProject { get; private set; }
@@ -64,7 +64,7 @@ public partial class App : Application
     /// The compensation for the phase vocoder's latency reaches into the native library through a
     /// P/Invoke that nothing else uses, and a single-file self-contained exe is exactly where a new
     /// native entry point fails to resolve. Proving it in the tests proves it in the dev build; this
-    /// proves it in the thing actually on Daniel's machine. Then the same for a track through a tempo
+    /// proves it in the thing actually on the owner's machine. Then the same for a track through a tempo
     /// ramp, and (2026-10-18) for a pitched track through moved warp markers.
     /// </summary>
     public static bool LatencyCheck { get; private set; }

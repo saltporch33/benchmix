@@ -7,7 +7,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// A project follows its songs (Daniel, 2026-10-28, after moving a project and its mp3s to another
+/// A project follows its songs (the owner, 2026-10-28, after moving a project and its mp3s to another
 /// folder and getting a lane of "Missing:" lines): "Any way we can make these follow each other?
 /// like, it looks for the source files in current folder project .benchmix file is located? …
 /// if I ever rename the source sound files, would i still get this message even if we resolve the

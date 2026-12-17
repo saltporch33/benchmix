@@ -324,7 +324,7 @@ public static class ProjectStore
 /// </para>
 /// <para>
 /// Since tabs (2026-10-27) each tab has a stack of its own, and a step puts back only the tabs it
-/// touched (<see cref="TabMerge.Restore"/>): Daniel, verbatim, *"i dont want to hit ctrl z and have
+/// touched (<see cref="TabMerge.Restore"/>): the owner, verbatim, *"i dont want to hit ctrl z and have
 /// something undone on an unseen tab"*. Nearly every step touches the open tab alone; moving a
 /// track to another tab touches both, and adding, removing or moving a tab touches the tab row.
 /// </para>

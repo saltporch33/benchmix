@@ -128,7 +128,7 @@
         <Setter Property="FontSize" Value="12"/>
     </Style>
 
-    <!-- Scroll bars (Daniel, 2026-10-27: "more contrast, especially the window scroll bar... currently
+    <!-- Scroll bars (the owner, 2026-10-27: "more contrast, especially the window scroll bar... currently
          white vs black and i never know which to click and drag"). The part to drag is the thumb: a
          clearly lighter bar on a dark track, lighter still under the pointer and blue while dragged.
          The arrows stay — the one under the lanes moves a second a click. -->

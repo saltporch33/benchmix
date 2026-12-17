@@ -130,7 +130,7 @@ sections of a track whose file is missing; after a Shift+click commands acted on
 first while the README said last; and Delete fired under an open menu. All six are fixed above, each
 with a check or test that fails without the fix (`SectionSelectionTests` is now 6).
 
-**In the published exe** (`scripts/verify-exe.ps1`, after the review fixes; Daniel had closed his
+**In the published exe** (`scripts/verify-exe.ps1`, after the review fixes; the owner had closed his
 copy, so this is the build his shortcut opens):
 
 ```
@@ -149,7 +149,7 @@ driven with a real `KeyEventArgs` and a stand-in focused element.
 
 ## 2026-10-03 — "Split into vocals + instrumental" did nothing
 
-Daniel, 2026-10-03, verbatim: *"the split vocals instrumental feature does nothing."* He was right,
+The owner, 2026-10-03, verbatim: *"the split vocals instrumental feature does nothing."* He was right,
 and it had done nothing since the day it shipped (fe4aa5a). The right-click menu item's command was
 bound by looking up the window (`RelativeSource AncestorType=Window`). A right-click menu opens in a
 popup of its own, outside the window, so the lookup found nothing, the command was empty, and WPF
@@ -1513,7 +1513,7 @@ discovery, which is what prompts, is switched off for it. Another project's emul
 on adb's default ports throughout; the two never held a connection to each other's ports, checked
 by which process owned which connection.
 
-**On his phone, 2026-12-05.** He installed the APK on his Galaxy A54 (SM-A546U, Android 16,
+**On his phone, 2026-12-05.** He installed the APK on his phone (Android 16,
 ARM) and ran the self-check: 6 of 6 passed, with the same figures as the test phone for the
 decode, the split, the splice and the save. Samsung's own MP3 decoder gave the same numbers as the
 emulator's (3.985 s, tone from 0.501 s, level 0.3534, 431.0 Hz). Playback ran at 0.995× over 3 s
@@ -1664,7 +1664,7 @@ sent to it (the test phone has no OneDrive), the overview, the handles and M and
 
 ## Tempo and key, against real ground truth
 
-[Spike 03](SPIKE-03-analysis.md), scored against 34 Serato-tagged tracks from Daniel's own library:
+[Spike 03](SPIKE-03-analysis.md), scored against 34 Serato-tagged tracks from the owner's own library:
 
 | | Result |
 | --- | --- |
@@ -1699,7 +1699,7 @@ Audible proof for a human is in `Music\Benchmix Demo\`:
   tempos and keys from their tags, waveforms, full channel strips.
 - **Audio device pulls in realtime.** `--playtest 6` on the published exe:
   ```
-  device='LG HDR WQHD (HD Audio Driver for Display Audio)' rate=48000 offline=False tracks=2
+  device='<display audio output>' rate=48000 offline=False tracks=2
   wall=6.01s audio-advanced=6.01s ratio=1.001
   verdict=PASS - device is pulling in realtime
   ```
@@ -1738,7 +1738,7 @@ published exe. Since 2026-10-03 it also splits the topper through the real right
 
 ## Staying out of the way
 
-*2026-09-24.* Daniel uses this machine while work happens here, and the verification runs were
+*2026-09-24.* The owner uses this machine while work happens here, and the verification runs were
 interrupting him — his words: *"I keep getting interrupted by you opening and closing the app,
 playing songs, etc."* Two things were wrong. The runs were launched minimised, which still puts a
 button on the taskbar for each one. And every run that loaded a song ended by closing an unsaved
@@ -1757,7 +1757,7 @@ and whether it was ever activated, and fails the run on any of them. Outside,
 `scripts/Intrusion.cs` starts each run without the "working in background" pointer and samples it
 on its own thread about every 10 ms: whether the foreground window belongs to it, and whether any
 of its visible windows is on a monitor, would have a taskbar button, or could be activated. The
-watcher was first pointed at Daniel's own open Benchmix, a normal window, to prove it can say yes:
+watcher was first pointed at the owner's own open Benchmix, a normal window, to prove it can say yes:
 on screen, taskbar button, activatable — all YES.
 
 `scripts/verify-exe.ps1`, published exe, all eight runs:
@@ -1825,7 +1825,7 @@ Stated plainly so nobody assumes otherwise:
   a real mouse, and whether 10 px is the right snap distance, needs a person.
 - **Nobody has listened to live playback through the speakers.** The pipeline is proven to run at
   realtime and the rendered files are proven correct; the final "does sound come out" step needs a
-  human to press play. Thirty seconds of Daniel's time.
+  human to press play. Thirty seconds of the owner's time.
 - **Pointer gestures are exercised by `--gesturetest`** (57 checks, including the section commands
   and, since 2026-09-24, section drags, trims, snapping and loop mode through the lane handlers).
   Buttons are also driven and checked by `ui-verify.ps1`. Knob dragging and shift-drag loop

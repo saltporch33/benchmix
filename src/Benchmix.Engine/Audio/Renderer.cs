@@ -10,11 +10,11 @@ public enum RenderFormat
     Pcm24,
     /// <summary>
     /// 32-bit float. Lossless against the mix bus, including anything above 0 dBFS. What the app's
-    /// Render box offers first (Daniel, 2026-10-27: "keep all options but make 32 default").
+    /// Render box offers first (the owner, 2026-10-27: "keep all options but make 32 default").
     /// </summary>
     Float32,
     /// <summary>
-    /// MP3 at 320 kbps through Windows' own encoder (Daniel: "please also add
+    /// MP3 at 320 kbps through Windows' own encoder (the owner: "please also add
     /// mp3 mixdown option to desktop version"; built 2026-10-29). The encoder is fed the very blocks
     /// the WAV loop pulls, as 16-bit PCM with the WAV's own dither. A mix at a rate MP3 cannot hold
     /// is converted on the way in (<see cref="Renderer.Mp3RateFor"/>).
@@ -49,7 +49,7 @@ public sealed record RenderResult(string Path, long Frames, double Seconds, floa
 /// <para>
 /// The file holds what can be heard, and no more: a muted track is silent in it, as in the
 /// speakers, and the file ends where the last track that can be heard ends — not where the
-/// longest track does (Daniel, 2026-10-27). Before then a muted track longer than the rest left
+/// longest track does (the owner, 2026-10-27). Before then a muted track longer than the rest left
 /// its whole length as silence on the end of every render.
 /// </para>
 /// <para>

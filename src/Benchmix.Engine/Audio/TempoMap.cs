@@ -5,14 +5,14 @@ namespace Benchmix.Engine.Audio;
 /// measured from its origin — its speed, added up over time.
 ///
 /// <para>
-/// With tempo ramps (Daniel, 2026-10-11) the speed is piecewise linear in timeline time, so the
+/// With tempo ramps (the owner, 2026-10-11) the speed is piecewise linear in timeline time, so the
 /// position is piecewise quadratic, and both it and its inverse are closed form. With no ramp it is
 /// exactly the arithmetic it replaced — <c>rel × speed</c> and <c>T ÷ speed</c>, the same
 /// expressions — so a track without a ramp renders bit for bit as it did before ramps existed.
 /// Before the first ramp a ramped map is that arithmetic too, so nothing before a ramp moves.
 /// </para>
 /// <para>
-/// With warp markers (Daniel, 2026-10-18) there is a second stage after that one. The map above —
+/// With warp markers (the owner, 2026-10-18) there is a second stage after that one. The map above —
 /// the knob and the ramps — says how far the track's <i>tempo</i> has carried it; each marker then
 /// pins a point of the track's audio to a point of that tempo, and between two markers the audio
 /// is spread evenly. The position is the warp of the tempo's position, so the speed is the tempo's

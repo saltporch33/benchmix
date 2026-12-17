@@ -203,7 +203,7 @@ public sealed partial class ProjectSession : IDisposable
     }
 
     /// <summary>
-    /// A copy of a track, right below it (Daniel, 2026-10-27: "duplicate a track with the existing
+    /// A copy of a track, right below it (the owner, 2026-10-27: "duplicate a track with the existing
     /// clips on it"): the same sections at the same places, the same knobs, mute, solo and LINK,
     /// the same tempo ramps and warp markers and the same origin, under its own name and colour.
     /// Its sections are its own — editing one side never touches the other — and it plays at once,
@@ -265,7 +265,7 @@ public sealed partial class ProjectSession : IDisposable
     }
 
     /// <summary>
-    /// Renames a track (Daniel, 2026-10-11). A blank name is refused and the old one kept; the same
+    /// Renames a track (the owner, 2026-10-11). A blank name is refused and the old one kept; the same
     /// name again is not a change. Only the name changes — nothing is heard, nothing moves.
     /// </summary>
     public EditResult RenameTrack(TrackModel track, string? typed)
@@ -279,7 +279,7 @@ public sealed partial class ProjectSession : IDisposable
     }
 
     /// <summary>
-    /// Moves a track up or down the list (Daniel, 2026-10-11). Only the order changes. Each voice is
+    /// Moves a track up or down the list (the owner, 2026-10-11). Only the order changes. Each voice is
     /// found by its track's id, so the engine is not touched and the mix plays on as it was. The
     /// order on screen is this order: Shift+click ranges and Match key read it.
     /// </summary>
@@ -295,7 +295,7 @@ public sealed partial class ProjectSession : IDisposable
     }
 
     /// <summary>
-    /// The S button (Daniel, 2026-10-27). A click makes this the one track soloed and turns every
+    /// The S button (the owner, 2026-10-27). A click makes this the one track soloed and turns every
     /// other solo off; a click on the only soloed track turns it off. <paramref name="alongside"/>
     /// (Ctrl+click) adds this track to the ones already soloed, or takes it away from them, so two
     /// can still be heard together. The caller pushes the engine with <see cref="ApplyAll"/>.
@@ -663,7 +663,7 @@ public sealed partial class ProjectSession : IDisposable
     }
 
     /// <summary>
-    /// Sends a track from the open tab to the end of another (Daniel, 2026-10-27, for sorting
+    /// Sends a track from the open tab to the end of another (the owner, 2026-10-27, for sorting
     /// sound bites into tabs). It leaves the mix here; it plays when that tab is opened.
     /// </summary>
     public EditResult MoveTrackToTab(TrackModel track, int tabIndex)

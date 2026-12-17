@@ -7,7 +7,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Renaming a track and moving it up or down the list (Daniel, 2026-10-11). Only the name, or only
+/// Renaming a track and moving it up or down the list (the owner, 2026-10-11). Only the name, or only
 /// the order, changes; these pin that nothing else does, and that both survive saving and undo like
 /// any edit.
 /// </summary>

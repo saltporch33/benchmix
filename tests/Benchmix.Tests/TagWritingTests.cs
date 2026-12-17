@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Writing tempo and key into a song's own tags (Daniel; built 2026-10-29).
+/// Writing tempo and key into a song's own tags (the owner; built 2026-10-29).
 /// Every file here is made by the tests — an MP3 rendered from a tone — never one of his. The
 /// values are read back by the app's own reader and by the app's own analysis, and the music is
 /// compared byte for byte.
