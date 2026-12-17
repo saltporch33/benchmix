@@ -1652,6 +1652,48 @@ Then `phone-check.ps1`, all 23 passed, through real touches:
 packet (the app tries it on every file, and falls back to one), the OneDrive app taking an export
 sent to it (the test phone has no OneDrive), the overview, the handles and M and S under a finger.
 
+## 2026-12-17 — Benchmix for Android, milestone 3 (1.1.0 beta)
+
+Select, Copy, Cut, Paste, Repeat, Loop and carrying several clips, plus the new app icon. Built
+without waiting for his report on milestone 2 (his rule from 2026-12-17). Released as `v1.1.0-beta`
+from db142b6.
+
+**The desktop.** No file in Engine or Core changed. `dotnet test`: 515 + 78 passed, 0 failed,
+0 skipped, on the PC, on db142b6.
+
+**The phone's logic, on the PC.** `tests/Benchmix.Mobile.Tests`, 78 tests; 12 new in
+`SeveralAtOnceTests`, each through `PhoneEditor` as the buttons call it:
+
+| Test | What it pins down |
+| --- | --- |
+| `With_Select_on_a_tap_adds_a_clip_or_takes_it_out_and_a_tap_in_a_gap_keeps_the_selection` | Select is the desktop's Ctrl+click. |
+| `A_clip_cut_and_pasted_back_where_it_was_changes_not_one_sample` | A render, limiter off, `==` against the untouched one. |
+| `A_clip_copied_and_pasted_on_track_2_plays_the_same_frames_from_the_playhead` | Frames `==`, and the samples. |
+| `Several_clips_pasted_each_clear_only_their_own_span_and_what_lies_under_the_gap_stays` | The group-paste rule. |
+| `Clips_copied_off_both_tracks_paste_onto_the_top_one_and_are_refused_on_the_bottom_one` | Rows and spacing kept. |
+| `Repeat_puts_the_copy_on_the_very_frame_the_clip_ends_and_pressing_again_walks_the_loop_along` | A butt join, with its X. |
+| `Several_selected_repeat_as_a_group_straight_after_themselves` | |
+| `Holding_one_of_several_selected_carries_them_all_by_the_same_whole_frames` | Then onto track 2; one undo step. |
+| `With_Select_on_holding_a_clip_not_yet_selected_adds_it_and_carries_the_lot` | |
+| `With_Loop_on_a_clips_end_pulled_out_repeats_it_in_whole_repeats_on_exact_frames_as_one_undo_step` | Snap on: whole repeats; an inner edge is no handle. |
+| `With_Snap_off_a_loop_goes_exactly_where_it_is_let_go_and_the_last_repeat_is_cut_part_way` | Snap off is the desktop's Ctrl. |
+| `With_Loop_on_the_left_handle_repeats_the_clip_back_towards_the_start` | |
+
+A mutation run (paste one frame late; whole repeats inverted) failed 6 of the 12.
+
+**Compile check.** `tools/Benchmix.Android.CompileCheck`: 0 errors, on Linux and on the PC.
+
+**The hidden test phone.** `build-apk.ps1 -Version 1.1.0-beta`, signed with the usual key (SHA-256
+fab924c6…ac378). `phone-run.ps1 -SelfCheck`: 10 of 10. `phone-check.ps1`: 32 of 32 on the first run,
+6 of them new (Repeat; Loop pulled to 2.6 lengths gives 3 plays; Copy onto track 2 at the playhead,
+then Undo; Select a clip on each track and Cut; Paste refused on track 2 and taken on track 1 with
+rows and spacing kept; one hold carrying both). The three rows of buttons fit its screen, and the new
+icon shows in its app list. The APK and its 44 assemblies hold no user folder, user or computer
+name, folder path or e-mail address.
+
+**Not verified.** Anything by ear. Milestone 2 or 3 on his phone; how Select, Loop and the green
+handles feel under a finger.
+
 ## The stretch engine
 
 [Spike 01](SPIKE-01-stretch.md), on this CPU:
