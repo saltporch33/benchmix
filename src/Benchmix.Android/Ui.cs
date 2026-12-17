@@ -20,6 +20,7 @@ internal static class Ui
     public static readonly Color Selected = Color.ParseColor("#FFFFFF");
     public static readonly Color Playhead = Color.ParseColor("#F5C518");
     public static readonly Color Snap = Color.ParseColor("#12A594");
+    public static readonly Color Loop = Color.ParseColor("#46A758");
     public static readonly Color Text = Color.ParseColor("#E6E9EF");
     public static readonly Color Dim = Color.ParseColor("#8B94A5");
     public static readonly Color Button = Color.ParseColor("#2A2F3A");

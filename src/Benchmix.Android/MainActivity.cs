@@ -38,7 +38,7 @@ public partial class MainActivity : Activity
     private LinearLayout _libraryScreen = null!, _projectRows = null!, _editorScreen = null!;
     private TimelineView _timeline = null!;
     private TextView _title = null!, _clock = null!, _status = null!, _undoHint = null!;
-    private Button _play = null!, _undo = null!, _redo = null!, _snap = null!;
+    private Button _play = null!, _undo = null!, _redo = null!, _snap = null!, _select = null!, _loop = null!, _paste = null!;
     private LinearLayout _toolRows = null!;
 
     private NoisyReceiver? _noisy;
@@ -156,8 +156,9 @@ public partial class MainActivity : Activity
         _timeline = new TimelineView(this) { Moved = RefreshClock };
         _editorScreen.AddView(_timeline, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
 
-        // Two rows of buttons: what is done to the song, and how it is looked at. Side by side when
-        // the phone is turned on its side, where width is plentiful and height is not.
+        // Three rows of buttons (milestone 3): playing and cutting; several clips at once; and the
+        // switches and the zoom. In one line when the phone is turned on its side, where width is
+        // plentiful and height is not; what does not fit there scrolls sideways.
         var tools = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         tools.SetGravity(GravityFlags.CenterVertical);
         _play = Ui.MakeButton(this, "▶", () => { if (!_busy) _editor?.TogglePlay(); }, "Play");
@@ -170,13 +171,27 @@ public partial class MainActivity : Activity
         tools.AddView(back, Ui.Spaced(this));
         tools.AddView(Ui.MakeButton(this, "Split", () => { if (!_busy) _editor?.SplitAtPlayhead(); }), Ui.Spaced(this));
         tools.AddView(Ui.MakeButton(this, "Delete", () => { if (!_busy) _editor?.DeleteSelection(); }), Ui.Spaced(this));
-        _snap = Ui.MakeButton(this, "Snap", ToggleSnap);
-        tools.AddView(_snap, Ui.Spaced(this));
+        tools.AddView(Ui.MakeButton(this, "Repeat", () => { if (!_busy) _editor?.RepeatSelection(); }), Ui.Spaced(this));
+
+        // Several at once (milestone 3): Select lets a tap add a clip or take it out; Copy, Cut and
+        // Paste act on what is selected, at the playhead, on the track last touched.
+        var several = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        several.SetGravity(GravityFlags.CenterVertical);
+        _select = Ui.MakeButton(this, "Select", ToggleSelect, "Select several");
+        several.AddView(_select, Ui.Spaced(this));
+        several.AddView(Ui.MakeButton(this, "Copy", () => { if (!_busy) _editor?.CopySelection(); }), Ui.Spaced(this));
+        several.AddView(Ui.MakeButton(this, "Cut", () => { if (!_busy) _editor?.CutSelection(); }), Ui.Spaced(this));
+        _paste = Ui.MakeButton(this, "Paste", () => { if (!_busy) _editor?.Paste(); });
+        several.AddView(_paste, Ui.Spaced(this));
 
         // Zoom has buttons as well as the pinch: a pinch cannot be tried before the app is on a real
         // phone, and without a way to zoom no cut could be placed.
         var looks = new LinearLayout(this) { Orientation = Orientation.Horizontal };
         looks.SetGravity(GravityFlags.CenterVertical);
+        _snap = Ui.MakeButton(this, "Snap", ToggleSnap);
+        looks.AddView(_snap, Ui.Spaced(this));
+        _loop = Ui.MakeButton(this, "Loop", ToggleLoop);
+        looks.AddView(_loop, Ui.Spaced(this));
         var zoomOut = Ui.MakeButton(this, "−", () => _timeline.ZoomBy(1 / 1.6), "Zoom out");
         var zoomIn = Ui.MakeButton(this, "+", () => _timeline.ZoomBy(1.6), "Zoom in");
         zoomOut.SetTextSize(ComplexUnitType.Sp, 22);
@@ -188,9 +203,13 @@ public partial class MainActivity : Activity
         _toolRows = new LinearLayout(this);
         _toolRows.SetBackgroundColor(Ui.Panel);
         _toolRows.AddView(tools);
+        _toolRows.AddView(several);
         _toolRows.AddView(looks);
         ArrangeTools();
-        _editorScreen.AddView(_toolRows);
+        var toolScroll = new HorizontalScrollView(this) { FillViewport = true, HorizontalScrollBarEnabled = false };
+        toolScroll.SetBackgroundColor(Ui.Panel);
+        toolScroll.AddView(_toolRows);
+        _editorScreen.AddView(toolScroll);
 
         _root.AddView(_libraryScreen);
         _root.AddView(_editorScreen);
@@ -239,6 +258,8 @@ public partial class MainActivity : Activity
         _editor = editor;
         _wasPlaying = false;
         _snapShown = null;
+        _selectShown = null;
+        _loopShown = null;
         _play.Text = "▶";
         _play.ContentDescription = "Play";
         editor.Changed += OnEditorChanged;
@@ -310,6 +331,9 @@ public partial class MainActivity : Activity
         SetAlpha(_undo, editor.CanUndo ? 1f : 0.35f);
         SetAlpha(_redo, editor.CanRedo ? 1f : 0.35f);
         if (_snapShown != editor.SnapEnabled) { _snapShown = editor.SnapEnabled; Ui.SetOn(_snap, editor.SnapEnabled); }
+        if (_selectShown != editor.SelectMode) { _selectShown = editor.SelectMode; Ui.SetOn(_select, editor.SelectMode); }
+        if (_loopShown != editor.LoopMode) { _loopShown = editor.LoopMode; Ui.SetOn(_loop, editor.LoopMode); }
+        SetAlpha(_paste, editor.HasClipboard ? 1f : 0.35f);
         bool playing = editor.IsPlaying;
         if (playing != _wasPlaying)
         {
@@ -323,7 +347,7 @@ public partial class MainActivity : Activity
         Trace();
     }
 
-    private bool? _snapShown;
+    private bool? _snapShown, _selectShown, _loopShown;
 
     private static void SetText(TextView view, string text)
     {
@@ -368,6 +392,20 @@ public partial class MainActivity : Activity
         RefreshAll();
     }
 
+    private void ToggleSelect()
+    {
+        if (_editor is null || _busy) return;
+        _editor.SelectMode = !_editor.SelectMode;
+        RefreshAll();
+    }
+
+    private void ToggleLoop()
+    {
+        if (_editor is null || _busy) return;
+        _editor.LoopMode = !_editor.LoopMode;
+        RefreshAll();
+    }
+
     private void ShowMenu()
     {
         var editor = _editor;
@@ -400,9 +438,10 @@ public partial class MainActivity : Activity
             .Show();
     }
 
+    /// <summary>The version as a person reads it: "1.1.0 beta" for the package's 1.1.0-beta.</summary>
     private string VersionName()
     {
-        try { return PackageManager!.GetPackageInfo(PackageName!, PackageManager.PackageInfoFlags.Of(0L))!.VersionName ?? "?"; }
+        try { return (PackageManager!.GetPackageInfo(PackageName!, PackageManager.PackageInfoFlags.Of(0L))!.VersionName ?? "?").Replace("-beta", " beta"); }
         catch { return "?"; }
     }
 
@@ -488,8 +527,13 @@ public partial class MainActivity : Activity
                 clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}"));
         var tracks = Enumerable.Range(0, editor.TrackCount).Select(t => editor.TrackInfo(t))
                                .Select(t => $"{t.Index}:{(t.Muted ? "M" : "")}{(t.Soloed ? "S" : "")}{(t.Heard ? "" : "-")}");
+        var modes = new List<string>();
+        if (editor.SelectMode) modes.Add("select");
+        if (editor.LoopMode) modes.Add("loop");
+        if (editor.SnapEnabled) modes.Add("snap");
+        if (editor.HasClipboard) modes.Add("clipboard");
         string line = System.FormattableString.Invariant(
-            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} tracks=[{string.Join(" ", tracks)}] clips=[{string.Join(" ", clips)}] status={editor.Status}");
+            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} tracks=[{string.Join(" ", tracks)}] clips=[{string.Join(" ", clips)}] active={editor.ActiveTrack} modes={(modes.Count == 0 ? "-" : string.Join(",", modes))} status={editor.Status}");
         if (line == _lastTrace) return;
         _lastTrace = line;
         Log.Info(LogTag, line);

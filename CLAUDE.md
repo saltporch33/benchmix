@@ -371,9 +371,21 @@ Nothing is attributed to the owner unless quoted verbatim with a date. Keep that
 ## The phone app
 
 Benchmix for Android (2026-12-02): a cut-and-splice editor for one song at a time, standalone, for
-his phone. `docs/ANDROID.md` says how it is built. Four milestones; 1 and 2 are built (2 on
-2026-12-05, with the fixes from his report on 1). **After each milestone, stop and wait for his
-report before starting the next.**
+his phone. `docs/ANDROID.md` says how it is built. Four milestones; 1, 2 and 3 are built (2 on
+2026-12-05, with the fixes from his report on 1; 3 on 2026-12-17). **Do not wait for his report on
+one milestone before building the next** (changed 2026-12-17; until then each milestone waited).
+His words that day: *"you shjould be adopting a persona treating me as your paying customer, and
+being proactive about building this app."* Fold his report on a beta into the next one when it comes.
+
+- **Releases are numbered in three parts from 2026-12-17**, one sequence for PC and phone: 1.0 is
+  the PC's v2026.10.29.7, and milestone 3 is `1.1.0-beta` (the app shows "1.1.0 beta"). The
+  APK's version code is still the build date (`yyMMddNN`), so it stays above the dated builds'.
+- **Select on the phone is the desktop's Ctrl+click, and Snap off is its Ctrl** — for a loop as for
+  a move (whole repeats with Snap on, a part-repeat with it off). Copy, Paste, Repeat, a group carry
+  and Loop are `SectionSelection`, `TimelineEditor`, `GroupMove` and `LoopDrag` as they are.
+- **`tools/Benchmix.Android.CompileCheck` compiles the phone app with no Android SDK**, against
+  Android's reference assemblies from NuGet, on Linux too. It is how a session with no PC catches a
+  compile error. It is not a build: the APK is still only `build-apk.ps1` and the hidden phone.
 
 - **Engine and Core have files named `*.Windows.cs`.** They are the Windows halves of partial
   classes (`AudioClip`, `PlaybackEngine`, `Renderer`, `ProjectSession`, and `WasapiDevices` whole),
@@ -444,6 +456,7 @@ report before starting the next.**
 To prove a change to the phone app, on top of `dotnet test` (both test projects; 0 failed, 0 skipped):
 
 ```bash
+dotnet build tools/Benchmix.Android.CompileCheck                                # anywhere, before the PC: 0 errors
 powershell -ExecutionPolicy Bypass -File scripts/android/build-apk.ps1          # signed, verified, no user folder inside
 powershell -ExecutionPolicy Bypass -File scripts/android/phone-start.ps1
 powershell -ExecutionPolicy Bypass -File scripts/android/phone-run.ps1 -SelfCheck   # VERDICT PASS
@@ -454,8 +467,8 @@ A change to Engine or Core needs the desktop's gates as well. Still unproven abo
 and to be said so:
 
 - **Nobody has heard it.** The test phone has no sound hardware; every claim is a measurement.
-- **Milestone 1 went through his test on his phone** (2026-12-05); **milestone 2 has not been on
-  it.** Whether his MP3 decoder takes many frames a packet, and what an export sent to the OneDrive
+- **Milestone 1 went through his test on his phone** (2026-12-05); **milestones 2 and 3 have not
+  been on it.** Whether his MP3 decoder takes many frames a packet, and what an export sent to the OneDrive
   app does, are found there. The test phone is an Intel emulator with no OneDrive.
 - The two-finger zoom on a device, a long file, Bluetooth, and how any gesture feels.
 - **The test phone's playback clock ran slow on 2026-12-05** (0.75 to 0.83 times real time, the
@@ -471,4 +484,4 @@ and to be said so:
 - Prefer deciding on a stated default over stopping to ask.
 - A status question wants a status answer, not an audit.
 
-*Revised 2026-12-05.*
+*Revised 2026-12-17.*

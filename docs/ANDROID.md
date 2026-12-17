@@ -1,6 +1,6 @@
 # Benchmix for Android
 
-*Started 2026-12-02. Milestones 1 and 2 of four are built. This file says what the phone app is,
+*Started 2026-12-02. Milestones 1, 2 and 3 of four are built. This file says what the phone app is,
 how it is put together, how it is built on this PC, and what has and has not been proven about it.*
 
 ## What it is
@@ -30,7 +30,7 @@ phone it is built for is his own, on Android 16. iOS may follow.
 | --- | --- | --- |
 | 1. One track | Open a song through the file picker, waveform, play and pause, playhead, zoom and scroll, split, delete, move with snapping, the crossfade at a splice, undo and redo, autosave, WAV export, a limiter switch, a self-check | built 2026-12-02; tried on his phone 2026-12-05 |
 | 2. Two tracks | A second track, dragging clips between them, mute and solo, mixdown of what is audible, MP3 export, trimming a clip by its ends; and the fixes from his report on milestone 1 | built 2026-12-05 |
-| 3. Several at once | Multi-select, copy, cut, paste, repeat, looping | not started |
+| 3. Several at once | Select several, copy, cut, paste, repeat, looping, carrying several with one hold | built 2026-12-17 |
 | 4. Censoring | Mark a range; reverse it or muffle it | not started |
 
 ## How it is put together
@@ -129,10 +129,26 @@ landed on, for good.
 | Delete | Delete button. The gap stays. | 1 |
 | Undo, redo | ↶ ↷. The line under the title says what Undo would take back. | 1 |
 | Export, limiter, self-check | The ⋮ menu. After an export: OneDrive, another app, or a folder on the phone. | 1; the choice from 2 |
+| Select several | **Select** (lit while on): a tap adds a clip or takes it out; a tap in a gap only picks the track. Off again, the selection stays and a tap is a plain tap. | 3 |
+| Copy, Cut | **Copy** holds what is selected; **Cut** holds it and takes it out, the gaps left. Several are held as they lie, on one track or both. | 3 |
+| Paste | **Paste**: what was held, at the playhead, on the track last touched (it has a blue bar down its left edge). It overwrites what is under it; several each clear only their own span. Clips held off both tracks go onto the top track, keeping their rows; on the lower one Paste says so and does nothing. What lands is selected. Dim until something is held. | 3 |
+| Repeat | **Repeat**: a copy of the selection straight after it, on its very last frame, crossfaded. The copy is selected, so pressing again walks the loop along. | 3 |
+| Loop | **Loop** (lit while on): the selected clip's handles move to the outer ends of the loop it is in, drawn green, and dragging one repeats the clip — out for more, back for fewer. In whole repeats with Snap on; with Snap off it stops where it is let go and the last repeat is cut part-way. The edge between two repeats is not a handle. | 3 |
+| Carry several | Press and hold one of several selected clips: they all go, by the same frames. On one track they can go onto the other; across both they stay on theirs. With Select on, holding a clip not yet selected adds it first. | 3 |
 
 The − and + buttons are there because a pinch could not be tried before the app was on a real
-phone, and without a way to zoom no cut can be placed. The buttons sit in two rows when the phone
-is upright and one when it is on its side.
+phone, and without a way to zoom no cut can be placed. Since milestone 3 the buttons sit in three
+rows when the phone is upright — ▶ ↩ Split Delete Repeat; Select Copy Cut Paste; Snap Loop − + Fit —
+and in one line when it is on its side, which scrolls sideways where it does not fit.
+
+**Milestone 3 is the desktop's code, again.** Copy and Paste of one clip are `Piece` and
+`TimelineEditor.Paste`, of several `SectionSelection.Copy` and `Paste`; Repeat is
+`TimelineEditor.Duplicate` or `SectionSelection.Repeat`; carrying several is `GroupMove`; Loop is
+`LoopDrag` and `LoopRun`. So the desktop's rules hold: a pasted group clears only under its own
+clips (a pasted stretch, which the phone does not have, would clear all of it); a repeat starts on
+the exact frame the clip ends, a butt join with its X; a loop's repeats are ordinary clips. Snap
+off is the phone's Ctrl for a loop, as for a move. The clipboard lives as long as the project is
+open; it is not shared between projects, each of which has its own copy of its song.
 
 The snap radius is 14 dp, wider than the desktop's 10 px: a finger covers what it is aiming at.
 Core measures "near" in a mouse's pixels, so `PhoneEditor.SnapFor` hands it a scaled zoom rather
@@ -208,6 +224,15 @@ constant, joint stereo, LAME's quality 2, no ID3 tag. LAME writes its own header
 that reads it can drop the encoder's delay and padding: Android's own decoder does (measured: 0 ms
 late, 0 ms longer); Windows' does not.
 
+## Version numbers
+
+From 2026-12-17 a release is named by a three-part number, the same on every platform: the first
+number for an overhaul, the second for new features, the third for fixes, and "beta" while it is
+being tried out (`1.1.0-beta` in the APK, shown as "1.1.0 beta"). The PC's v2026.10.29.7 is the 1.0
+line; the phone's milestone 3 is the first numbered release, 1.1.0 beta. The dated releases keep
+their names. The version code Android compares is still the build's date and build of the day
+(`yyMMddNN`), so it keeps climbing past the dated builds' and each APK installs over the last.
+
 ## Building it
 
 Everything the build needs is in one folder outside the repository, by default
@@ -216,7 +241,7 @@ installed into Windows and nothing is added to PATH.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\android\setup-tools.ps1 -AcceptAndroidSdkLicence -WithEmulator -WithNdk
-powershell -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 -Version 2026.12.05
+powershell -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 -Version 1.1.0-beta
 ```
 
 | Script | What it does |
@@ -234,6 +259,11 @@ powershell -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 -Version 
 `signing\`, with its password in a file beside it. Neither is in git and neither is printed. Every
 build is signed with it, so each installs over the last and the phone's projects are kept. Without
 that folder a new build can only be installed after removing the app.
+
+**A compile check without the Android tools** (2026-12-17): `dotnet build
+tools/Benchmix.Android.CompileCheck` compiles the app's C# and the files it links against Android's
+reference assemblies from NuGet, on any machine with a plain .NET 10 SDK, Linux included. It finds
+a compile error before the PC builds; it proves nothing else.
 
 **Always from clean.** A build on top of an earlier one can keep the old table of which C#
 methods Android may call. The app then dies at start with *No implementation found for ...
@@ -273,7 +303,9 @@ timeline, through Android's own input. It pulls the exported WAV back to the PC 
 with the song, sample for sample; then (milestone 2) the overview, ↩ twice, a clip carried to
 track 2, a trim by its handle, M, S, an export with track 2 muted that must end where track 1 does,
 the same mix as an MP3 decoded by Windows and measured against that WAV, and a four-minute MP3
-opened and opened again.
+opened and opened again; then (milestone 3) Repeat, a loop pulled out by its handle with Loop on,
+Copy and Paste onto track 2 at the playhead, Select on a clip on each track, Cut, Paste refused on
+track 2 and taken on the top track with the rows kept, and the two carried together by one hold.
 
 The numbers are in `docs/VERIFICATION.md`.
 
@@ -281,6 +313,9 @@ The numbers are in `docs/VERIFICATION.md`.
 
 - **Nobody has heard anything.** Every claim here is a measurement. The test phone has no sound
   hardware at all.
+- **Milestone 3 has not been on a phone in a hand** (built 2026-12-17). How Select, Loop and the
+  three rows of buttons feel, and whether the blue bar says clearly enough which track Paste goes
+  to, are for his test.
 - **Milestone 1 was tried by hand on his phone** (2026-12-05: self-check 6 of 6, sound 224 ms
   behind the engine; his step-by-step test went, with three changes asked for and one no-go, the
   OneDrive save). **Milestone 2 has not been on his phone.** Whether his phone's MP3 decoder takes

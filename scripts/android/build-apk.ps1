@@ -13,7 +13,9 @@
         as scripts/verify-exe.ps1 does for the desktop exe. The repository is public and so,
         potentially, is anything built from it.
 
-    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 [-Version 2026.12.02] [-Build 1] [-Quick]
+    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 [-Version 1.1.0-beta] [-Build 1] [-Quick]
+            -Version: the three-part number the app shows, "-beta" while it is being tried out
+            (the app shows "1.1.0 beta"). Dated versions (2026.12.05) were used until 2026-12-17.
             -Quick: the test phone's processor only and no ahead-of-time compile. For trying a
             change on the hidden phone; never an APK to hand over.
     Prints: the path of the signed APK on its last line.
@@ -62,7 +64,9 @@ if (-not (Test-Path $keystore)) {
 }
 
 # Version code: yyMMdd and a two-digit build of the day, so every APK handed over is newer than the last.
-$stamp = [datetime]::ParseExact($Version.Substring(0, 10), 'yyyy.MM.dd', $null)
+# From 2026-12-17 the version a person sees is a three-part number ("1.1.0", "1.1.0-beta"); the code
+# still comes from the day it was built, so it keeps climbing above the dated builds' 2512xxxx.
+$stamp = if ($Version -match '^\d{4}\.\d\d\.\d\d') { [datetime]::ParseExact($Version.Substring(0, 10), 'yyyy.MM.dd', $null) } else { Get-Date }
 $code = [int]($stamp.ToString('yyMMdd')) * 100 + [Math]::Min(99, [Math]::Max(1, $Build))
 
 $buildArgs = @('publish', $project, '-c', 'Release', '-nologo', '-v', 'q', '-nodeReuse:false',

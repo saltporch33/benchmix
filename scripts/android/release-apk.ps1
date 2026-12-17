@@ -9,7 +9,7 @@
     Run it only on an APK that phone-run.ps1 -SelfCheck and phone-check.ps1 have passed: this
     script copies, it does not check.
 
-    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\release-apk.ps1 -Version 2026.12.02 [-Build 1]
+    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\release-apk.ps1 -Version 1.1.0-beta [-Build 1]
     Prints: where the two copies are, and the file's SHA-256
 #>
 param(
