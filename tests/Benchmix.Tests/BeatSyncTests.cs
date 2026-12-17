@@ -7,7 +7,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Sync (Daniel, 2026-10-28: "an automated snap button that realigns to match peaks like kicks and
+/// Sync (the owner, 2026-10-28: "an automated snap button that realigns to match peaks like kicks and
 /// snares"; built 2026-10-29). The beats are click trains whose phase is written out here, never
 /// read back from the detector; a beat found is compared with where the click was put.
 /// </summary>

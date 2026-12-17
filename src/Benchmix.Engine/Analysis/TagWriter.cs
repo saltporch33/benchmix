@@ -6,7 +6,7 @@ namespace Benchmix.Engine.Analysis;
 public sealed record TagWriteResult(bool WroteBpm, bool WroteKey, string? BpmInFile, string? KeyInFile);
 
 /// <summary>
-/// Writes Benchmix's tempo and key into a song's own tags (Daniel: *"Write
+/// Writes Benchmix's tempo and key into a song's own tags (the owner: *"Write
 /// Benchmix's detected tempo and key into a song's own tags, so Windows Explorer (Beats-per-minute
 /// and Initial key columns), Serato and djay show them. Only with your yes, per file."*; built
 /// 2026-10-29). MP3 files only, for now — the one format his library is in, and the one the app's

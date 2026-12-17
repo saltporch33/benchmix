@@ -4,7 +4,7 @@ using Benchmix.Engine.Audio;
 namespace Benchmix.Core;
 
 /// <summary>
-/// A track's warp markers (Daniel, 2026-10-18): each pins a point of its audio — a beat — to the
+/// A track's warp markers (the owner, 2026-10-18): each pins a point of its audio — a beat — to the
 /// moment it should be heard, and the audio between two markers is spread evenly to fit. See
 /// <see cref="TrackModel.Warps"/> and <see cref="WarpMarker"/>.
 ///

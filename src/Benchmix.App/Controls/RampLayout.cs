@@ -7,7 +7,7 @@ namespace Benchmix.App.Controls;
 /// <summary>How a tempo ramp is drawn: placed, only its first dot so far, or with its end tempo being typed.</summary>
 public enum RampLook { Placed, StartOnly, Typing }
 
-/// <summary>One tempo ramp as the lane draws it (Daniel, 2026-10-11).</summary>
+/// <summary>One tempo ramp as the lane draws it (the owner, 2026-10-11).</summary>
 public sealed record RampVisual(double StartSeconds, double EndSeconds, double FromBpm, double ToBpm, RampLook Look);
 
 /// <summary>Where a ramp's dots and labels are, in lane pixels.</summary>

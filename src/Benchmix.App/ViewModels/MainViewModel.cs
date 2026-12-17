@@ -64,7 +64,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // 30 Hz is enough for a playhead to look smooth and costs nothing.
         _tick = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
         _tick.Tick += OnTick;
-        // Autosave (Daniel, 2026-10-29): two seconds after the last
+        // Autosave (the owner, 2026-10-29): two seconds after the last
         // edit, a project that has a file is written to it, silently. Off in a scripted run, where
         // the probes save when they mean to; --buttontest turns it on for its own check.
         _autosave = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2) };
@@ -108,7 +108,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double? _loopPendingStart;
     [ObservableProperty] private string _windowTitle = "Benchmix";
 
-    /// <summary>The status bar's right-hand end: what Ctrl+Z would take back (Daniel, 2026-10-28: "so I know what i'm about to take back"), or nothing.</summary>
+    /// <summary>The status bar's right-hand end: what Ctrl+Z would take back (the owner, 2026-10-28: "so I know what i'm about to take back"), or nothing.</summary>
     [ObservableProperty] private string _undoHint = "";
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // ---------------- moving a track up or down ----------------
 
     /// <summary>
-    /// Moves a track to another place in the list (Daniel, 2026-10-11): the row on screen and the
+    /// Moves a track to another place in the list (the owner, 2026-10-11): the row on screen and the
     /// project together, as one undo step. The engine is not touched — nothing is heard to change.
     /// </summary>
     public bool MoveTrack(TrackViewModel track, int toIndex)
@@ -254,7 +254,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// The strip menu's Duplicate track (Daniel, 2026-10-27): see <see cref="ProjectSession.DuplicateTrack"/>.
+    /// The strip menu's Duplicate track (the owner, 2026-10-27): see <see cref="ProjectSession.DuplicateTrack"/>.
     /// The copy appears right below the original, selected, as one undo step.
     /// </summary>
     public void DuplicateTrack(TrackViewModel track)
@@ -294,7 +294,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // ---------------- renaming a track ----------------
 
     /// <summary>
-    /// Opens a track's name for typing (Daniel, 2026-10-11): a double-click on the name, or the
+    /// Opens a track's name for typing (the owner, 2026-10-11): a double-click on the name, or the
     /// strip's right-click menu. One at a time — opening another keeps what was typed in the first.
     /// </summary>
     public bool BeginRename(TrackViewModel track)
@@ -353,14 +353,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// What a click of the scroll wheel does (Daniel, 2026-10-28): pause exactly where the playhead
+    /// What a click of the scroll wheel does (the owner, 2026-10-28): pause exactly where the playhead
     /// is — "the playhead should stop where the playhead currently is at the time of my clicking
     /// mouse wheel", so he can stop on the very moment he is listening for. Nothing moves, and
     /// Space plays on from there. From 2026-10-11 to 2026-10-28 a click stopped and went back to
     /// where play last started; that is the double-click now, <see cref="StopAndReturn"/>.
     /// </summary>
     /// <remarks>
-    /// No status message, nor for a double-click, Stop, play-from or a playhead move (Daniel,
+    /// No status message, nor for a double-click, Stop, play-from or a playhead move (the owner,
     /// 2026-10-28: "remove these minor notifications. dont need a reminder that i hit play or
     /// pause."). The status bar is for edits, saves, renders, errors and the sound output — what
     /// he reads before Ctrl+Z. Leave these quiet.
@@ -414,7 +414,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Shift+click on the ruler, the first of two (Daniel, 2026-10-28: "click to set start and end
+    /// Shift+click on the ruler, the first of two (the owner, 2026-10-28: "click to set start and end
     /// points of loop"): where the listening loop will start. The next Shift+click sets the end.
     /// Nothing loops until then; Clear loop forgets it.
     /// </summary>
@@ -594,7 +594,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// What a right-click on Match BPM offers (Daniel, 2026-10-28: "matches all selected songs to
+    /// What a right-click on Match BPM offers (the owner, 2026-10-28: "matches all selected songs to
     /// the average bpm between them all"): the selected tracks that have a tempo — every track
     /// with one, when fewer than two are selected — and the average they would be matched to,
     /// each read in the octave of the track commands act on first (half/double-time folded, as
@@ -611,7 +611,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Match BPM's right-click (Daniel, 2026-10-28): stretches every track in
+    /// Match BPM's right-click (the owner, 2026-10-28): stretches every track in
     /// <see cref="AverageTempoTarget"/> to their average tempo and makes that PROJECT BPM, so a
     /// track matched later lands with them. One undo step for the lot.
     /// </summary>
@@ -654,7 +654,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Sync (Daniel, 2026-10-28: "after bpm matching, also an automated snap button that realigns
+    /// Sync (the owner, 2026-10-28: "after bpm matching, also an automated snap button that realigns
     /// to match peaks like kicks and snares… typically called 'sync'"): slides a track along the
     /// timeline so its beats land on another's, read near the playhead (<see cref="BeatSync"/>).
     /// Which track moves, and to what, follows Match key: on its own, the pressed track moves to
@@ -709,7 +709,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         track ??= SelectedTrack;
         if (track is null || _session is null) return;
 
-        // Several tracks selected (Daniel, 2026-10-28): the one whose button was pressed stays as
+        // Several tracks selected (the owner, 2026-10-28): the one whose button was pressed stays as
         // it is, and the other selected tracks are shifted to sit with its key.
         var selected = SelectedTracks;
         if (selected.Count >= 2 && selected.Contains(track))
@@ -931,7 +931,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Opens a saved project — from the Open box, or a .benchmix file double-clicked in Explorer
-    /// (Daniel, 2026-10-12), which Windows hands to Benchmix as it starts. True when it opened.
+    /// (the owner, 2026-10-12), which Windows hands to Benchmix as it starts. True when it opened.
     /// </summary>
     public async Task<bool> OpenProjectFileAsync(string path)
     {
@@ -941,7 +941,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var result = ProjectStore.Load(path);
-            // A project that moved with its songs (Daniel, 2026-10-28): a song that is not where the
+            // A project that moved with its songs (the owner, 2026-10-28): a song that is not where the
             // project says is looked for next to the project, under its folder, and by fingerprint,
             // before anything loads. What is found is written back on the next save.
             var relinks = SourceRelinker.Resolve(result.Project, path);
@@ -1044,7 +1044,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Autosave (Daniel, 2026-10-29): on in the real app, off in a
+    /// Autosave (the owner, 2026-10-29): on in the real app, off in a
     /// scripted run. Two seconds after the last edit, a project that has a file is written to it,
     /// silently — the status bar keeps the edit's message and the title's star goes — and a dated
     /// version is kept beside it every <see cref="ProjectStore.VersionEvery"/>. A project never saved
@@ -1075,7 +1075,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// The versions kept beside the project, to go back to (Daniel, row 46: "version history"). The
+    /// The versions kept beside the project, to go back to (the owner, row 46: "version history"). The
     /// list is a window, so a scripted run refuses; the probe restores through <see cref="RestoreVersionAsync"/>.
     /// </summary>
     [RelayCommand]
@@ -1114,7 +1114,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Whether the strip menu offers writing tempo and key into this track's song (Daniel, Features
+    /// Whether the strip menu offers writing tempo and key into this track's song (the owner, Features
     /// List row 52; 2026-10-29): an MP3 that is there and lacks a tempo or a key Benchmix has.
     /// </summary>
     public bool CanWriteTagsFor(TrackViewModel track)
@@ -1126,7 +1126,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Write tempo and key into the song file (Daniel, row 52: "Only with your yes, per file"): the
+    /// Write tempo and key into the song file (the owner, row 52: "Only with your yes, per file"): the
     /// strip menu's item, for a track whose tempo or key Benchmix worked out itself. Fills only what
     /// the file lacks, never overwriting. The box is the yes — nothing touches his music files without
     /// one — so a scripted run refuses; the probe gives its yes through <paramref name="confirmed"/>.
@@ -1181,7 +1181,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task RenderAsync()
     {
         if (_session is null || Tracks.Count == 0) { Status = "Nothing to render yet."; return; }
-        // A render holds what can be heard (Daniel, 2026-10-27). With nothing audible there is no
+        // A render holds what can be heard (the owner, 2026-10-27). With nothing audible there is no
         // file worth writing, and the reason is on screen: an M that is lit, or an S on another track.
         if (Session.Graph.AudibleLengthFrames == 0)
         {
@@ -1210,7 +1210,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// The Render box's types: 32-bit float first, so it is what the box offers (Daniel, 2026-10-27:
+    /// The Render box's types: 32-bit float first, so it is what the box offers (the owner, 2026-10-27:
     /// "keep all options but make 32 default"), the other WAVs, then MP3 at 320 kbps (his Features
     /// List note: "please also add mp3 mixdown option to desktop version"; 2026-10-29).
     /// </summary>
@@ -1379,7 +1379,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// The section commands act on one selected section — or, in MARK MODE, on the stretch marked
-    /// on a track (Daniel, 2026-10-12), which wins while there is one.
+    /// on a track (the owner, 2026-10-12), which wins while there is one.
     ///
     /// <para>
     /// Never on the listening loop, which is a <i>transport</i> gesture: shift-dragging the ruler to
@@ -1438,7 +1438,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasClipboard));
     }
 
-    // ---------------- several sections at once (Daniel, 2026-10-27: "MUST be able to select multiple clips to copy/paste them") ----------------
+    // ---------------- several sections at once (the owner, 2026-10-27: "MUST be able to select multiple clips to copy/paste them") ----------------
 
     /// <summary>
     /// The selected sections, as (track, section) pairs, when two or more are selected on the open
@@ -1597,7 +1597,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         => SectionSelection.Touching(Tracks.Select(t => t.Model).ToList(), firstRow, lastRow, fromSeconds, toSeconds, Session);
 
     /// <summary>
-    /// A selection box (Daniel, 2026-10-11): exactly what it touches, plus <paramref name="keep"/> —
+    /// A selection box (the owner, 2026-10-11): exactly what it touches, plus <paramref name="keep"/> —
     /// what was selected already, when Ctrl or Shift was held as it started. The first section it
     /// touches, earliest on the topmost track, becomes the one commands act on and where the next
     /// Shift+click measures from.
@@ -1678,7 +1678,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Joins sections of one song back into one (Daniel, 2026-10-12), filling any gap between them
+    /// Joins sections of one song back into one (the owner, 2026-10-12), filling any gap between them
     /// with the song again. Several selected on one track: those. One selected: it and the section
     /// next to it that lines up with it in the song.
     /// </summary>
@@ -1973,7 +1973,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AfterClipEdit(track, result, result.Clip);
     }
 
-    // ---------------- muting a section in place (Daniel, 2026-10-28: "gray them out to temporarily deactivate them") ----------------
+    // ---------------- muting a section in place (the owner, 2026-10-28: "gray them out to temporarily deactivate them") ----------------
 
     /// <summary>What Mute section on the lane menu would act on: the selected sections, or the one under the playhead; and whether every one of them is muted already, so the item reads Unmute.</summary>
     public (int Count, bool AllMuted) MuteTargets()
@@ -2067,7 +2067,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : "Loop mode off: dragging the end of a section trims it again.";
     }
 
-    // ---------------- marking a stretch (Daniel, 2026-10-12) ----------------
+    // ---------------- marking a stretch (the owner, 2026-10-12) ----------------
     //
     // His words: "visually demarcate a start and end point within a track and copy, or cut, and
     // then paste that chunk elsewhere". What a stretch does to the project lives in Core
@@ -2269,7 +2269,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    // ---------------- tempo ramps (Daniel, 2026-10-11) ----------------
+    // ---------------- tempo ramps (the owner, 2026-10-11) ----------------
     //
     // His words: "first click puts a dot indicating start of ramp, second click puts the end point,
     // and a yellow line connects them indicating up or down. Setting bpm should have my type it in.
@@ -2543,7 +2543,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SnapLineSeconds = null;
     }
 
-    // ---------------- warp markers (Daniel, 2026-10-18) ----------------
+    // ---------------- warp markers (the owner, 2026-10-18) ----------------
     //
     // His words: "you basically match the bpm as closely as possible for starters, then you flag the
     // beats that start to drift apart, and then you click warp to match them up." What a marker does
@@ -2725,7 +2725,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// How this pointer move snaps: off with Ctrl held, and to the playhead only while stopped
-    /// (Daniel, 2026-10-27) — playing, it is moving, and a section would jump as it swept past.
+    /// (the owner, 2026-10-27) — playing, it is moving, and a section would jump as it swept past.
     /// </summary>
     private SnapSettings SnapFor(bool free) => new(!free, PixelsPerSecond, IsPlaying ? null : PositionSeconds);
 
@@ -2742,7 +2742,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Starts dragging every selected section, by the one grabbed (Daniel, 2026-10-11). One undo
+    /// Starts dragging every selected section, by the one grabbed (the owner, 2026-10-11). One undo
     /// step for the whole drag. False when there is only the one to drag: then it is a plain move.
     /// </summary>
     public bool BeginGroupMove(ClipViewModel grabbed)
@@ -2970,7 +2970,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
            ?? track.SourcePath;
 
     /// <summary>
-    /// Find missing file (Daniel, 2026-10-28): points the project at a song that moved somewhere the
+    /// Find missing file (the owner, 2026-10-28): points the project at a song that moved somewhere the
     /// open could not find it — a box to pick the file, then <see cref="RelinkAsync"/>.
     /// </summary>
     public async Task FindMissingFileAsync(TrackViewModel track)
@@ -3097,7 +3097,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         MarkDirty();
     }
 
-    // ---------------- tabs (Daniel, 2026-10-27: "like an excel workbook", each its own arrangement) ----------------
+    // ---------------- tabs (the owner, 2026-10-27: "like an excel workbook", each its own arrangement) ----------------
 
     /// <summary>The tabs in the row above the tracks, in the project's order.</summary>
     public ObservableCollection<TabViewModel> Tabs { get; } = new();
@@ -3346,7 +3346,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (ScrollSeconds > MaxScrollSeconds) ScrollSeconds = MaxScrollSeconds;
     }
 
-    // ---------------- which tracks are selected (Daniel, 2026-10-28: "must be able to select multiple tracks") ----------------
+    // ---------------- which tracks are selected (the owner, 2026-10-28: "must be able to select multiple tracks") ----------------
 
     /// <summary>
     /// Where a Shift+click on a strip measures from: the track last selected by a plain click, a

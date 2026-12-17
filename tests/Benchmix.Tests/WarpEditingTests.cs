@@ -8,7 +8,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Editing a track's warp markers (Daniel, 2026-10-18) through the editor: putting one down changes
+/// Editing a track's warp markers (the owner, 2026-10-18) through the editor: putting one down changes
 /// nothing, dragging one puts its beat where it is let go and spreads the audio between its
 /// neighbours, and the markers stay on their beats through every other edit. Where a part of the
 /// song should be heard is worked out in <see cref="Heard"/>, written out here — never asked of

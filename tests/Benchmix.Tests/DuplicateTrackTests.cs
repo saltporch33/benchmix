@@ -7,7 +7,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Duplicate track (Daniel, 2026-10-27: "duplicate a track with the existing clips on it"). The
+/// Duplicate track (the owner, 2026-10-27: "duplicate a track with the existing clips on it"). The
 /// copy sits right below the original with the same sections to the frame, the same knobs, tempo
 /// ramps and warp markers, under its own name; it plays the same audio at the same moments — the
 /// mix with both is exactly twice the mix with one; and editing the copy leaves the original

@@ -8,7 +8,7 @@ using Benchmix.Core.Persistence;
 namespace Benchmix.App;
 
 /// <summary>
-/// The dated versions kept beside a project, newest first, to pick one to go back to (Daniel:
+/// The dated versions kept beside a project, newest first, to pick one to go back to (the owner:
 /// "auto-save + version history"; built 2026-10-29). A plain list:
 /// when each was written and its size. Restore goes through the view-model, which keeps what is on
 /// screen as a version first and makes the restore one Ctrl+Z step. Never shown in a scripted run:

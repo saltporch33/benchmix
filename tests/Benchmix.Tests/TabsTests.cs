@@ -8,7 +8,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Tabs (Daniel, 2026-10-27: separate arrangements in one file, "like an excel workbook", and "i
+/// Tabs (the owner, 2026-10-27: separate arrangements in one file, "like an excel workbook", and "i
 /// dont want to hit ctrl z and have something undone on an unseen tab"). The file: a version 4
 /// project opens as one tab; tabs survive a save. The mix: only the open tab is in it, measured —
 /// the render equals, byte for byte, a session holding only that tab's song. Undo: a step on one

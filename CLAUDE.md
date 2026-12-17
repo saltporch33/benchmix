@@ -1,6 +1,6 @@
 # Benchmix — read this first
 
-An offline mashup editor for Daniel Mackey. `README.md` says what it is, `docs/DESIGN.md` is the
+An offline mashup editor for its owner (*he* and *his* below). `README.md` says what it is, `docs/DESIGN.md` is the
 architecture, `docs/DECISIONS.md` what was decided and why, `docs/VERIFICATION.md` the evidence.
 
 This file only covers what a confident first read gets **wrong**. It earns its place by preventing
@@ -15,7 +15,7 @@ mistakes, not by describing the project.
   read position, one stretcher and one EQ; two sections sounding at once is not representable.
   Two things at once is a second track.
 - **Dropping a section or a group onto another section trims away what it covered, for good** —
-  drag it off again later and the covered part stays gone (Ctrl+Z is the way back). Daniel wants
+  drag it off again later and the covered part stays gone (Ctrl+Z is the way back). The owner wants
   exactly this. Verbatim, 2026-10-12: *"i actually LOVE the existing functionality when I DO overlap a clip onto another, the clip i’m actively dragging overrides the portion of the clip i dragged it over onto, as proven when I then move the clips apart again and see that the underlying clip is now trimmed. So please, DONT REMOVE THAT…. i was thinking it was an unintentional function you created, so if you ever flag it as a bug, do not “fix” it or recommend fixing it."* Never flag it as a bug, and never recommend changing it.
 - **Splitting a section and moving neither half changes not one sample.** That is the *seam rule*
   (`VoiceClip.JoinsSeamlesslyTo`) and it is load-bearing — it is why hand-built loops do not tick.
@@ -182,7 +182,7 @@ mistakes, not by describing the project.
   debugger still finds the source, and the tests are left out: `MenuWiringTests` finds the app's
   folder through `[CallerFilePath]`. Do not drop the mapping.
 - **`--playtest` runs at master zero** and `--uiprobe` uses `RenderTargetBitmap` rather than a
-  screen grab. Daniel uses this machine while work happens here. Nothing may steal focus, make
+  screen grab. The owner uses this machine while work happens here. Nothing may steal focus, make
   noise, or photograph his desktop.
 - **Every scripted run is invisible, on purpose** (`App.IsScriptedRun`: any verification switch or
   `--autoclose`). The window is placed beyond every monitor, has no taskbar button, carries
@@ -300,7 +300,7 @@ are in the real one, which this sandbox cannot read — see "His copy" below.)
   (`TagWriter`), and a scripted run can never give the yes — the probe passes `confirmed: true` on an
   MP3 it rendered itself.
 
-Nothing is attributed to Daniel unless quoted verbatim with a date. Keep that rule.
+Nothing is attributed to the owner unless quoted verbatim with a date. Keep that rule.
 
 ## Unproven — say so rather than implying otherwise
 
@@ -367,7 +367,7 @@ Nothing is attributed to Daniel unless quoted verbatim with a date. Keep that ru
   by the sandbox). Read the shortcut's target and its version (`0.1.0+<commit>`) before saying what
   his copy has.
 
-## Working with Daniel
+## Working with the owner
 
 - Lead with the answer; he skims. No internal vocabulary.
 - **When a turn ends blocked on him, call `PushNotification` and say plainly that work has

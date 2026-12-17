@@ -4,7 +4,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// The tempo map (tempo ramps, Daniel, 2026-10-11): where a track has got to in its own audio at
+/// The tempo map (tempo ramps, the owner, 2026-10-11): where a track has got to in its own audio at
 /// each point of the timeline. Every expected value here comes from the integral written out in
 /// <see cref="Analytic"/> or from the arithmetic the map replaced — never from the map itself.
 /// </summary>

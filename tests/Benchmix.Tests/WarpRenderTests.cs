@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// A track with warp markers (Daniel, 2026-10-18), rendered through the real voice. Where each
+/// A track with warp markers (the owner, 2026-10-18), rendered through the real voice. Where each
 /// moment of the song should come out is the warp written out in <see cref="Spread"/> over the tempo
 /// written out in <see cref="F"/> — never the tempo map — and it is measured on the audio, as
 /// <c>TempoRampRenderTests</c> does for a tempo ramp.

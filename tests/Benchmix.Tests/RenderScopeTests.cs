@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// A render holds what can be heard and ends where the last audible track ends (Daniel,
+/// A render holds what can be heard and ends where the last audible track ends (the owner,
 /// 2026-10-27: "mixdown should only do non-muted or selected tracks only"). Two songs of different
 /// lengths, ramps running opposite ways: a short one of 4 s and a long one of 10 s. A render with
 /// the long one muted, or with the short one soloed, is compared byte for byte with a render of a

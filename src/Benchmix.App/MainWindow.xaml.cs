@@ -571,7 +571,7 @@ public partial class MainWindow : Window
         Check($"the tab row shows the one tab from the start ({_vm.Tabs.Count} in the row, {Descendants<Border>(TabRow).Count(b => b.Name == "TabChip")} chip(s) drawn)",
               _vm.Tabs.Count == 1 && _vm.Tabs[0].IsCurrent && Descendants<Border>(TabRow).Count(b => b.Name == "TabChip") == 1);
 
-        // The zoom keys, on the top row and on the number pad alike (Daniel, 2026-10-28: Ctrl+0 on
+        // The zoom keys, on the top row and on the number pad alike (the owner, 2026-10-28: Ctrl+0 on
         // the number pad did nothing). All Ctrl-modified, so none can fire inside a text box.
         bool ZoomKey(Key key, ICommand command) => InputBindings.OfType<KeyBinding>()
             .Any(b => b.Key == key && b.Modifiers == ModifierKeys.Control && ReferenceEquals(b.Command, command));
@@ -647,7 +647,7 @@ public partial class MainWindow : Window
 
         _scriptedPointerX = null;
 
-        // --- up and down (Daniel, 2026-10-27: "vertical scrolling is biggest pain at the moment"): a
+        // --- up and down (the owner, 2026-10-27: "vertical scrolling is biggest pain at the moment"): a
         // right-drag pans the tracks up and down as well, and PageUp/PageDown, Ctrl+Home/Ctrl+End
         // scroll them from the keyboard. Eight empty tracks make room to scroll; undone after. ---
         int tracksBefore = _vm.Tracks.Count;
@@ -704,7 +704,7 @@ public partial class MainWindow : Window
             Check("PageDown with PROJECT BPM focused is left to the box", !key.Handled && TrackScroller.VerticalOffset == 0);
             _scriptedFocus = null;
 
-            // The plain wheel itself (Daniel, 2026-10-27): a notch down over a waveform, through the
+            // The plain wheel itself (the owner, 2026-10-27): a notch down over a waveform, through the
             // lane's own routing up to the scroller, scrolls the tracks down; over the ruler the
             // ruler's handler does it.
             if (_vm.Tracks.FirstOrDefault(t => t.IsLoaded) is { } loaded && LaneOf(loaded) is { } lane0)
@@ -789,7 +789,7 @@ public partial class MainWindow : Window
               && engine.State != Benchmix.Engine.Audio.TransportState.Playing);
         _vm.ClearLoopCommand.Execute(null);
 
-        // --- the listening loop by clicks (Daniel, 2026-10-28; built 2026-10-29): a Shift+click sets
+        // --- the listening loop by clicks (the owner, 2026-10-28; built 2026-10-29): a Shift+click sets
         // where it will start, the next sets its end; Shift+drag still paints one at once; Clear loop
         // forgets a start that is waiting. ---
         _scriptedModifiers = ModifierKeys.Shift;
@@ -930,7 +930,7 @@ public partial class MainWindow : Window
                     overlap = true;
             Check("no two sections overlap after a paste", !overlap);
 
-            // --- several sections at once (Daniel, 2026-10-27: "MUST be able to select multiple clips
+            // --- several sections at once (the owner, 2026-10-27: "MUST be able to select multiple clips
             // to copy/paste them"; built 2026-10-29) ---
             try { RunGroupClipboardGestures(Check, notes, t1); }
             finally
@@ -939,7 +939,7 @@ public partial class MainWindow : Window
                 _scriptedWindowPoint = null;
             }
 
-            // --- Mute section (Daniel, 2026-10-28), the Save as… button and the Ctrl+Z hint (2026-10-29) ---
+            // --- Mute section (the owner, 2026-10-28), the Save as… button and the Ctrl+Z hint (2026-10-29) ---
             try { RunMuteGestures(Check, _vm.Tracks.First()); }
             finally
             {
@@ -1094,7 +1094,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Mute section (Daniel, 2026-10-28: "gray them out to temporarily deactivate them"; built
+    /// Mute section (the owner, 2026-10-28: "gray them out to temporarily deactivate them"; built
     /// 2026-10-29), through the real command and the lane menu's wording: a muted section stays on
     /// the lane, marked muted and drawn faded, and is gone from the engine's timeline; the menu then
     /// reads Unmute; with a muted and an unmuted section selected it reads Mute 2 sections and
@@ -1149,7 +1149,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Copy, paste, repeat and cut with several sections selected (Daniel, 2026-10-27: "MUST be
+    /// Copy, paste, repeat and cut with several sections selected (the owner, 2026-10-27: "MUST be
     /// able to select multiple clips to copy/paste them"; built 2026-10-29), through the real
     /// commands: Ctrl+C with two selected copies both; Ctrl+V puts both down at the playhead on the
     /// track chosen, the same distance apart to the frame; Ctrl+D repeats the pair on the very frame
@@ -1282,7 +1282,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Selecting several tracks (Daniel, 2026-10-28: "must be able to select multiple tracks"),
+    /// Selecting several tracks (the owner, 2026-10-28: "must be able to select multiple tracks"),
     /// through the strip's real press handler with scripted keys: a plain press selects one,
     /// Ctrl+press flips one in or out, Shift+press takes the range, a press on a button keeps the
     /// selection, a right-click keeps or replaces it, a plain press on another strip lets it go;
@@ -1425,7 +1425,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Selecting more than one section (Daniel, 2026-10-03): Ctrl+click adds or removes one,
+    /// Selecting more than one section (the owner, 2026-10-03): Ctrl+click adds or removes one,
     /// Shift+click takes the range, Delete removes the lot — and every button explains itself on
     /// hover. Through the real lane handlers with a scripted pointer, like
     /// <see cref="RunEditingGestures"/>.
@@ -1616,7 +1616,7 @@ public partial class MainWindow : Window
     /// </para>
     /// </summary>
     /// <summary>
-    /// The scroll-wheel click (Daniel, 2026-10-11), raised on a real lane so it travels the route a
+    /// The scroll-wheel click (the owner, 2026-10-11), raised on a real lane so it travels the route a
     /// real press does — the window's Preview first. The offline engine never moves by itself, so
     /// it is pulled on as a device would pull it: silently, at master zero.
     /// </summary>
@@ -1639,7 +1639,7 @@ public partial class MainWindow : Window
         bool Playing() => s.Engine.State == Benchmix.Engine.Audio.TransportState.Playing;
         double frame = 1.0 / rate;
 
-        // A click pauses exactly where the playhead is (Daniel, 2026-10-28); nothing moves.
+        // A click pauses exactly where the playhead is (the owner, 2026-10-28); nothing moves.
         _vm.PlayFrom(30);
         Listen(1);
         var wheel = Press(MouseButton.Middle);
@@ -1732,7 +1732,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Alt+wheel over the ruler and over the waveforms moves the playhead back and forth (the plain
-    /// wheel did, 2026-10-12, until Daniel gave it to scrolling the tracks, 2026-10-27), through the
+    /// wheel did, 2026-10-12, until the owner gave it to scrolling the tracks, 2026-10-27), through the
     /// ruler's and the tracks' own wheel handlers with a scripted pointer and modifiers. The engine
     /// itself is asked where the playhead is. The plain wheel is passed on everywhere, to scroll.
     /// </summary>
@@ -1799,7 +1799,7 @@ public partial class MainWindow : Window
         }
         else notes.Add("no room under the last track on screen, so the wheel there is untested");
 
-        // The plain wheel is the tracks' (Daniel, 2026-10-27): over a waveform and over the track
+        // The plain wheel is the tracks' (the owner, 2026-10-27): over a waveform and over the track
         // controls alike it is passed on to scroll them and leaves the playhead alone; over the
         // ruler, which is outside the scroller, it scrolls them itself.
         bool plainOverLane = !Turn(overLane, 120, ruler: false);
@@ -1811,7 +1811,7 @@ public partial class MainWindow : Window
         bool plainOverRuler = Turn(overRuler, 120, ruler: true);
         Check("a plain notch over the ruler is used to scroll the tracks, and leaves the playhead alone", plainOverRuler && At(10));
 
-        // The knob under the pointer still takes the wheel, clicked or not (Daniel, 2026-10-27:
+        // The knob under the pointer still takes the wheel, clicked or not (the owner, 2026-10-27:
         // "retain functionality of hovering over knobs and wheeling to make adjustments there").
         // Seen from the strip above it: a wheel event the knob takes never reaches the strip.
         var knob = Descendants<Controls.Knob>(strip).FirstOrDefault();
@@ -1857,7 +1857,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Tabs (Daniel, 2026-10-27): through the + above the tracks, the tab chips and the strip menu's
+    /// Tabs (the owner, 2026-10-27): through the + above the tracks, the tab chips and the strip menu's
     /// Move to tab. Only the open tab's tracks are in the engine; a track sent to another tab leaves
     /// this one and is there; Ctrl+Z undoes only what was done on the tab that is open, and brings
     /// a sent track back from the other tab; a tab is renamed from the tab he is on, and one removed
@@ -1976,7 +1976,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Double-click to play (Daniel, 2026-10-11), through the lane's and the empty room's own press
+    /// Double-click to play (the owner, 2026-10-11), through the lane's and the empty room's own press
     /// handlers with a scripted pointer and click count. The engine itself is asked where it is.
     /// </summary>
     private void RunDoubleClickGestures(Action<string, bool> Check, List<string> notes)
@@ -2091,7 +2091,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Renaming a track (Daniel, 2026-10-11) and the bare Space key, through the window's own
+    /// Renaming a track (the owner, 2026-10-11) and the bare Space key, through the window's own
     /// handlers. A scripted run never holds the real keyboard, so the name box is never actually
     /// focused: keys go to the handlers directly, with a scripted focused element.
     /// </summary>
@@ -2217,7 +2217,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Dragging a track up or down (Daniel, 2026-10-11), through the name row's own handlers with a
+    /// Dragging a track up or down (the owner, 2026-10-11), through the name row's own handlers with a
     /// scripted pointer. Leaves the order as it found it.
     /// </summary>
     private void RunReorderGestures(Action<string, bool> Check, List<string> notes)
@@ -2330,7 +2330,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The selection box (Daniel, 2026-10-11), through the lanes' and the empty room's own handlers
+    /// The selection box (the owner, 2026-10-11), through the lanes' and the empty room's own handlers
     /// with a scripted pointer. What it should select is worked out here from the sections and rows
     /// on screen, not from the code that does the selecting.
     /// </summary>
@@ -2534,7 +2534,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Dragging several selected sections at once (Daniel, 2026-10-11), through the lanes' own
+    /// Dragging several selected sections at once (the owner, 2026-10-11), through the lanes' own
     /// press, move and release handlers with a scripted pointer. Sections are found again by id
     /// after every edit, because each one rebuilds the rows' sections.
     /// </summary>
@@ -2794,7 +2794,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Typing a knob's exact value (Daniel, 2026-10-12), through the knobs' own press handling and the
+    /// Typing a knob's exact value (the owner, 2026-10-12), through the knobs' own press handling and the
     /// box's own key handler. Puts every knob back as it found it, with Ctrl+Z.
     /// </summary>
     private void RunKnobTypingGestures(Action<string, bool> Check, List<string> notes)
@@ -2912,7 +2912,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Joining sections back into one (Daniel, 2026-10-12), as he described it: split out a piece,
+    /// Joining sections back into one (the owner, 2026-10-12), as he described it: split out a piece,
     /// move it to another track, then put the song back — through Ctrl+J's command and the lane
     /// menu's own Click handler. Leaves the project as it found it.
     /// </summary>
@@ -2986,7 +2986,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Tempo ramps (Daniel, 2026-10-11) through the lane's own handlers, with a scripted pointer,
+    /// Tempo ramps (the owner, 2026-10-11) through the lane's own handlers, with a scripted pointer,
     /// modifiers and focus: RAMP MODE, the two clicks, typing the tempo, moving the end, retyping it,
     /// removing the ramp, and one undo step for each. Leaves the project as it found it.
     /// </summary>
@@ -3286,7 +3286,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Marking a stretch (Daniel, 2026-10-12) through the lane's own handlers, with a scripted pointer,
+    /// Marking a stretch (the owner, 2026-10-12) through the lane's own handlers, with a scripted pointer,
     /// modifiers and focus: MARK MODE, a drag that marks, snapping, moving an end, a click that puts
     /// the playhead there, Shift+click, and Ctrl+C, Ctrl+V, Ctrl+X, Delete and Ctrl+D on the mark —
     /// one undo step each. Leaves the project as it found it.
@@ -3555,7 +3555,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Warp markers (Daniel, 2026-10-18) through the lane's own handlers, with a scripted pointer and
+    /// Warp markers (the owner, 2026-10-18) through the lane's own handlers, with a scripted pointer and
     /// modifiers: WARP MODE, a click that pins a beat and changes nothing, a press-drag that pins one
     /// and moves it, snapping and Ctrl, how far the audio can be spread, the right-click menu, and one
     /// undo step for each. Where a beat is heard is checked against the warp written out here — the
@@ -4052,7 +4052,7 @@ public partial class MainWindow : Window
               $"(at {moved.TimelineStartSeconds:0.00000}s, expected 49.47000)",
               Math.Abs(moved.TimelineStartSeconds - 49.47) <= frame);
 
-        // --- the playhead (Daniel, 2026-10-27): parked at 58 s, well away from the hole's edges at
+        // --- the playhead (the owner, 2026-10-27): parked at 58 s, well away from the hole's edges at
         // 48 and 52, a section dropped 4 px short of it lands on it; so does one whose end is 4 px
         // past it; Ctrl frees it; and while playing the playhead is moving, so it is not a target ---
         const double ph = 58;
@@ -4110,7 +4110,7 @@ public partial class MainWindow : Window
         Check("each repeat butts exactly against the last, so the engine crossfades every join",
               timeline is { Count: 4 } && timeline.ButtJoinAfter(0) && timeline.ButtJoinAfter(1) && timeline.ButtJoinAfter(2));
 
-        // --- the crossfade X (Daniel, 2026-10-28): drawn at every crossfaded join, its length picked from the lane menu ---
+        // --- the crossfade X (the owner, 2026-10-28): drawn at every crossfaded join, its length picked from the lane menu ---
         UpdateLayout();
         var loopLane = LaneOf(empty);
         var xfadeMenu = loopLane?.ContextMenu?.Items.OfType<MenuItem>().FirstOrDefault(m => m.Tag as string == "xfade");
@@ -4286,7 +4286,7 @@ public partial class MainWindow : Window
     /// </para>
     /// </summary>
     /// <summary>
-    /// "Rename track" on a strip's right-click menu (Daniel, 2026-10-11), pressed through its own
+    /// "Rename track" on a strip's right-click menu (the owner, 2026-10-11), pressed through its own
     /// automation peer without opening the popup — an open popup would appear on his screen.
     /// </summary>
     private async Task CheckRenameThroughMenuAsync(Action<string, bool> check, Func<string> labels)
@@ -4346,7 +4346,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Match BPM's right-click (Daniel, 2026-10-28: "matches all selected songs to the average bpm
+    /// Match BPM's right-click (the owner, 2026-10-28: "matches all selected songs to the average bpm
     /// between them all") and Match key with several tracks selected, through the real strip press,
     /// the real menu item and the real button: the bed at 93 and the topper at 102 both land on
     /// 97.5, PROJECT BPM follows, one Ctrl+Z puts all three back; then, the topper's key read as Bm
@@ -4434,7 +4434,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Sync through the real button (Daniel, 2026-10-28: "an automated snap button that realigns to
+    /// Sync through the real button (the owner, 2026-10-28: "an automated snap button that realigns to
     /// match peaks like kicks and snares"). Before Match BPM it refuses; after, with both tracks
     /// selected and the bed's button pressed, the topper slides by less than half a beat to whole
     /// frames, a second press finds it in time, and Ctrl+Z puts its origin back. The beats are read
@@ -4735,7 +4735,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The S buttons, pressed as buttons (Daniel, 2026-10-27): a click solos that track alone, a
+    /// The S buttons, pressed as buttons (the owner, 2026-10-27): a click solos that track alone, a
     /// click on another moves the solo rather than adding one, Ctrl+click adds, a click on the only
     /// soloed track turns it off, and one Ctrl+Z takes back a click however many tracks it changed.
     /// What is checked is the engine's own mute, not the lit button.
@@ -4813,7 +4813,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A render holds only what can be heard and ends where the last audible track ends (Daniel,
+    /// A render holds only what can be heard and ends where the last audible track ends (the owner,
     /// 2026-10-27): through the view-model's render — the Render button's work once its dialog
     /// has a name — to a file in the temp folder, with the longer song muted and then with the
     /// shorter one soloed, reading the file back; and the button itself refuses, saying why, when
@@ -4911,12 +4911,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Duplicate track (Daniel, 2026-10-27) through the real strip menu item: the copy sits right
+    /// Duplicate track (the owner, 2026-10-27) through the real strip menu item: the copy sits right
     /// below the topper with the same sections at the same places, the same knobs, its own name,
     /// selected and in the mix; one Ctrl+Z takes it away.
     /// </summary>
     /// <summary>
-    /// Writing tempo and key into a song file (Daniel, 2026-10-29), on a file of
+    /// Writing tempo and key into a song file (the owner, 2026-10-29), on a file of
     /// our own and never one of his: twenty seconds of the mix rendered to an MP3 in a temp folder (no
     /// tags at all) and added as a track, so its tempo is Benchmix's own guess with the ?. The strip
     /// menu offers the item for it and not for the bed, whose tags came from its file; without a yes
@@ -5000,7 +5000,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Autosave and versions (Daniel: "auto-save + version history";
+    /// Autosave and versions (the owner: "auto-save + version history";
     /// 2026-10-29), through the view-model: the project is given a file in a temp folder and autosave
     /// is turned on as it is in the real app. An edit reaches the file on its own two seconds later,
     /// the title's star goes and the status bar stays on the edit; the versions list holds the Save's
@@ -5077,7 +5077,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A project that moved (Daniel, 2026-10-28): written to a temp folder with its songs beside it —
+    /// A project that moved (the owner, 2026-10-28): written to a temp folder with its songs beside it —
     /// one under its own name, one renamed — and paths that point nowhere, then opened the way a
     /// double-click opens one. Then Find missing file for a song that is nowhere, through the
     /// view-model (the real item opens a file box, which a scripted run must never show), the strip
@@ -5568,7 +5568,7 @@ public partial class MainWindow : Window
         if (Modifiers.HasFlag(ModifierKeys.Shift))
         {
             // Shift+drag paints the loop from here; a Shift+click sets its start, and the next one
-            // its end (Daniel, 2026-10-28: "click to set start and end points of loop…. click and
+            // its end (the owner, 2026-10-28: "click to set start and end points of loop…. click and
             // hold allows setting and micro adjusting, and sets it at release of click"). With a
             // start waiting, a drag paints from it, so the end can be nudged before letting go.
             _settingLoop = true;
@@ -5796,7 +5796,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// What a press on a strip does to the selection (Daniel, 2026-10-28: "must be able to select
+    /// What a press on a strip does to the selection (the owner, 2026-10-28: "must be able to select
     /// multiple tracks"). On one of the track's buttons or knobs — Match key, Match BPM's
     /// right-click — the track becomes the one commands act on and a selection it is part of is
     /// kept, so those commands can act on the lot. Elsewhere on the strip a plain press selects
@@ -5946,7 +5946,7 @@ public partial class MainWindow : Window
         if ((TrackOf(sender) ?? _vm.SelectedTrack) is { } t) _vm.BeginRename(t);
     }
 
-    /// <summary>The strip menu's Duplicate track (Daniel, 2026-10-27): a copy right below it.</summary>
+    /// <summary>The strip menu's Duplicate track (the owner, 2026-10-27): a copy right below it.</summary>
     private void OnDuplicateTrackMenu(object sender, RoutedEventArgs e)
     {
         if ((TrackOf(sender) ?? _vm.SelectedTrack) is { } t) _vm.DuplicateTrack(t);
@@ -6011,7 +6011,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Match BPM's right-click menu (Daniel, 2026-10-28): its one item says what it will do, with the
+    /// Match BPM's right-click menu (the owner, 2026-10-28): its one item says what it will do, with the
     /// average in it, as the menu opens — or is greyed out and says why not.
     /// </summary>
     private void OnMatchBpmMenuOpening(object sender, ContextMenuEventArgs e)
@@ -6032,13 +6032,13 @@ public partial class MainWindow : Window
 
     private void OnMatchAverageMenu(object sender, RoutedEventArgs e) => _vm.MatchTempoToAverage();
 
-    /// <summary>The strip menu's Find missing file (Daniel, 2026-10-28): a box to point at the song, then every section from it follows.</summary>
+    /// <summary>The strip menu's Find missing file (the owner, 2026-10-28): a box to point at the song, then every section from it follows.</summary>
     private void OnFindMissingFileMenu(object sender, RoutedEventArgs e)
     {
         if ((TrackOf(sender) ?? _vm.SelectedTrack) is { } t) _ = _vm.FindMissingFileAsync(t);
     }
 
-    /// <summary>The strip menu's Write tempo and key into the song file (Daniel, row 52; 2026-10-29): its box is the yes.</summary>
+    /// <summary>The strip menu's Write tempo and key into the song file (the owner, row 52; 2026-10-29): its box is the yes.</summary>
     private void OnWriteTagsMenu(object sender, RoutedEventArgs e)
     {
         if ((TrackOf(sender) ?? _vm.SelectedTrack) is { } t) _ = _vm.WriteTagsIntoSongAsync(t);
@@ -6063,7 +6063,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The S button (Daniel, 2026-10-27): a click solos that track alone; Ctrl+click adds it to the
+    /// The S button (the owner, 2026-10-27): a click solos that track alone; Ctrl+click adds it to the
     /// ones already soloed. The button's own toggle is only a picture — the binding is one-way, and
     /// the rows are refreshed from the project afterwards.
     /// </summary>
@@ -6104,7 +6104,7 @@ public partial class MainWindow : Window
                                System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
-    // ---------------- typing a knob's value (Daniel, 2026-10-12) ----------------
+    // ---------------- typing a knob's value (the owner, 2026-10-12) ----------------
 
     /// <summary>The knob whose value is being typed, or null.</summary>
     private Controls.Knob? _editingKnob;
@@ -6232,7 +6232,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// A click of the scroll wheel, anywhere in the window, stops and goes back to where play last
-    /// started (Daniel, 2026-10-11). It is the window's Preview, so it is seen first — also in the
+    /// started (the owner, 2026-10-11). It is the window's Preview, so it is seen first — also in the
     /// middle of a drag, while a lane holds the mouse — and it is used up, so nothing under the
     /// pointer acts on it.
     /// </summary>
@@ -6262,7 +6262,7 @@ public partial class MainWindow : Window
             _pressEndedRampEntry = true;
         }
         if (button != MouseButton.Middle) return false;
-        // A click of the wheel pauses exactly where the playhead is (Daniel, 2026-10-28); a
+        // A click of the wheel pauses exactly where the playhead is (the owner, 2026-10-28); a
         // double-click stops and goes back to where play started. Its first click has already
         // paused, which moves nothing, so the second lands exactly where play started.
         if (clickCount >= 2) _vm.StopAndReturn();
@@ -6281,7 +6281,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // Scrolling the tracks from the keyboard (Daniel, 2026-10-27): PageUp and PageDown a screen
+        // Scrolling the tracks from the keyboard (the owner, 2026-10-27): PageUp and PageDown a screen
         // at a time, Ctrl+Home and Ctrl+End to the top and the bottom. Not from a text box, where
         // Home and End move the caret, and a focused knob keeps bare Home for "back to normal".
         if ((e.Key is Key.PageUp or Key.PageDown && Modifiers == ModifierKeys.None)
@@ -6389,7 +6389,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Ctrl, Shift and Alt as a gesture sees them. A scripted run never reads the real keyboard:
-    /// Daniel types while the checks run, and a Ctrl he happened to be holding turned snapping off,
+    /// the owner types while the checks run, and a Ctrl he happened to be holding turned snapping off,
     /// made a double-click two Ctrl+clicks and left Space unhandled — 13 checks failed at random on
     /// 2026-10-11 until this.
     /// </summary>
@@ -6538,7 +6538,7 @@ public partial class MainWindow : Window
         var memo = _clickMemo;
         _clickMemo = null;
 
-        // A double-click plays from where it lands (Daniel, 2026-10-11), on a section or between
+        // A double-click plays from where it lands (the owner, 2026-10-11), on a section or between
         // them, and that is all the second press does: it arms no drag and no trim, so a hand that
         // moves a little before letting go moves nothing. It also puts back what the first click's
         // release changed — a group collapsed to one, a selection let go — so double-clicking to
@@ -6560,7 +6560,7 @@ public partial class MainWindow : Window
 
         var clip = ClipAtLaneX(vm, x);
 
-        // A press on empty lane space arms a selection box (Daniel, 2026-10-11). Let go without
+        // A press on empty lane space arms a selection box (the owner, 2026-10-11). Let go without
         // dragging and it is the click it always was: it lets go of the selection — or, with Ctrl
         // or Shift held, leaves the selection alone.
         if (clip is null)
@@ -6581,7 +6581,7 @@ public partial class MainWindow : Window
         // trim or repeat. Treat it as a move instead.
         var kind = clip.SourceDurationSeconds <= 0.001 ? DragKind.Move : KindAt(clip, x);
 
-        // A press on the body of one of several selected sections grabs them all (Daniel,
+        // A press on the body of one of several selected sections grabs them all (the owner,
         // 2026-10-11). The selection is kept while the button is down and collapses to this one
         // only if it is let go without moving, as in Explorer. An edge is one section's trim.
         bool member = clip.IsSelected && _vm.SelectedClips.Count > 1;
@@ -6929,7 +6929,7 @@ public partial class MainWindow : Window
         else _vm.Status = "Right-click on a warp marker to remove it.";
     }
 
-    // ---------------- tempo ramps in the lane (Daniel, 2026-10-11) ----------------
+    // ---------------- tempo ramps in the lane (the owner, 2026-10-11) ----------------
 
     /// <summary>A press on a ramp's dot, waiting to see whether it is a click or a drag.</summary>
     private (TrackViewModel Track, int Index, bool End, double Seconds)? _rampGrab;
@@ -6980,7 +6980,7 @@ public partial class MainWindow : Window
         return null;
     }
 
-    // ---------------- warp markers in the lane (Daniel, 2026-10-18) ----------------
+    // ---------------- warp markers in the lane (the owner, 2026-10-18) ----------------
 
     /// <summary>
     /// A press in WARP MODE holding a marker — the one it was on, or the one it put down — waiting to
@@ -7019,7 +7019,7 @@ public partial class MainWindow : Window
         return i < vm.Model.Warps.Count ? i : -1;
     }
 
-    // ---------------- marking a stretch (Daniel, 2026-10-12) ----------------
+    // ---------------- marking a stretch (the owner, 2026-10-12) ----------------
 
     /// <summary>
     /// A press on a lane in MARK MODE, waiting to see whether it is a click or a drag: where it was
@@ -7166,7 +7166,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The crossfade at this section's start (Daniel, 2026-10-28): the length he picked for the
+    /// The crossfade at this section's start (the owner, 2026-10-28): the length he picked for the
     /// splice, or 0 for the standard 5 ms. The item carries its track while the menu is open; the
     /// probes click the real item with the menu shut, and then it is the selected section.
     /// </summary>
@@ -7252,7 +7252,7 @@ public partial class MainWindow : Window
     private double PointerX(MouseEventArgs e) => _scriptedPointerX ?? e.GetPosition(TimelineGrid).X;
 
     // With a scripted X and no scripted Y the pointer is taken not to have moved up or down: the
-    // real mouse, which Daniel may be using meanwhile, must not leak into a pan check.
+    // real mouse, which the owner may be using meanwhile, must not leak into a pan check.
     private double PointerY(MouseEventArgs e)
         => _scriptedPointerY ?? (_scriptedPointerX is not null ? _panOriginY : e.GetPosition(TimelineGrid).Y);
 
@@ -7295,7 +7295,7 @@ public partial class MainWindow : Window
         }
 
         // Grab-and-drag: pulling right reveals earlier audio, so the view scrolls back; pulling
-        // down reveals the tracks above (Daniel, 2026-10-27: "vertical scrolling is biggest pain").
+        // down reveals the tracks above (the owner, 2026-10-27: "vertical scrolling is biggest pain").
         _vm.ScrollSeconds = _panStartScroll - dx / Math.Max(0.01, _vm.PixelsPerSecond);
         TrackScroller.ScrollToVerticalOffset(_panStartVertical - dy);
     }
@@ -7348,7 +7348,7 @@ public partial class MainWindow : Window
     private void OnTimelineWheel(object sender, MouseWheelEventArgs e)
     {
         // A plain turn is left alone, anywhere over the tracks: the ScrollViewer scrolls them up and
-        // down, or the knob under the pointer turns (Knob.OnMouseWheel). Daniel, 2026-10-27:
+        // down, or the knob under the pointer turns (Knob.OnMouseWheel). The owner, 2026-10-27:
         // "vertical scroll when mouse is in the main area. hold alt, and it scrubs. retain
         // functionality of hovering over knobs and wheeling to make adjustments there." Before that,
         // a plain turn over the waveforms moved the playhead (2026-10-12).
@@ -7374,7 +7374,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// A turn of the wheel on the timeline: Ctrl zooms about the pointer, Shift scrolls sideways,
     /// and Alt moves the playhead back and forth (the plain wheel's job from 2026-10-12 until
-    /// 2026-10-27, when Daniel gave the plain wheel to scrolling the tracks) — up is later, a notch
+    /// 2026-10-27, when the owner gave the plain wheel to scrolling the tracks) — up is later, a notch
     /// is the same distance on screen whatever the zoom, and the view follows it. A plain turn is
     /// not used here: it is for the tracks. True when it was used.
     /// </summary>

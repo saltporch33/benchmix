@@ -4,7 +4,7 @@
 
 ## The shape of the problem
 
-Daniel makes mashups in Audacity. He wanted three things Audacity makes tedious — speed without
+The owner makes mashups in Audacity. He wanted three things Audacity makes tedious — speed without
 pitch, pitch without speed, and per-track EQ — with a DJ mixer's feel, but offline, ending in a
 saved file rather than a performance.
 
@@ -190,7 +190,7 @@ the engine in the same one snapshot as the origin and the sections (`TrackVoice.
 
 ## Tempo and key: measure, then decide
 
-Daniel asked for detection of both. [Spike 03](SPIKE-03-analysis.md) calibrated against his own
+The owner asked for detection of both. [Spike 03](SPIKE-03-analysis.md) calibrated against his own
 library, where Serato had already tagged 34 files — a free ground-truth set of exactly the
 material the tool will see.
 

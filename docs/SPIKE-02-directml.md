@@ -2,7 +2,7 @@
 
 Run 2026-09-16. Code in `spikes/02-directml/`.
 
-Daniel chose "One .exe, keep it clean", and asked for stem separation as an *option*
+The owner chose "One .exe, keep it clean", and asked for stem separation as an *option*
 alongside the EQ knobs, not as a replacement for them. That rules out a bundled Python +
 PyTorch install, so separation has to run inside the .NET process.
 

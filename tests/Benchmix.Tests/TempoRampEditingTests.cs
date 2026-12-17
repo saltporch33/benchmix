@@ -8,7 +8,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Editing a track with tempo ramps (Daniel, 2026-10-11): sections stay in the song's own frames, a
+/// Editing a track with tempo ramps (the owner, 2026-10-11): sections stay in the song's own frames, a
 /// ramp only changes where on the timeline they land, and every placement is still whole frames.
 /// Expected timeline positions come from the integral written out in <see cref="Timeline"/>.
 /// </summary>

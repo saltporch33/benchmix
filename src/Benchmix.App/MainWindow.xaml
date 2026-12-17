@@ -22,7 +22,7 @@
         <KeyBinding Key="OemPlus" Modifiers="Ctrl" Command="{Binding ZoomInCommand}"/>
         <KeyBinding Key="OemMinus" Modifiers="Ctrl" Command="{Binding ZoomOutCommand}"/>
         <KeyBinding Key="D0" Modifiers="Ctrl" Command="{Binding ZoomFitCommand}"/>
-        <!-- The number pad too (Daniel, 2026-10-28: "ctrl 0 on top row numbers works, but didnt work
+        <!-- The number pad too (the owner, 2026-10-28: "ctrl 0 on top row numbers works, but didnt work
              on keybad on right side of keyboard"). Still Ctrl-modified, so a box being typed in is safe. -->
         <KeyBinding Key="Add"      Modifiers="Ctrl" Command="{Binding ZoomInCommand}"/>
         <KeyBinding Key="Subtract" Modifiers="Ctrl" Command="{Binding ZoomOutCommand}"/>
@@ -426,7 +426,7 @@
                                                         CommandParameter="{Binding}"
                                                         ContextMenuOpening="OnMatchBpmMenuOpening"
                                                         ToolTip="Stretch this track to the project tempo, pitch untouched. A half- or double-time reading is folded first. Right-click: match the selected tracks to their average tempo instead.">
-                                                    <!-- Match BPM's right-click (Daniel, 2026-10-28). Click handler only (MenuWiringTests);
+                                                    <!-- Match BPM's right-click (the owner, 2026-10-28). Click handler only (MenuWiringTests);
                                                          the header is written as the menu opens (OnMatchBpmMenuOpening), with the average in it. -->
                                                     <Button.ContextMenu>
                                                         <ContextMenu>
@@ -501,7 +501,7 @@
                                                     <MenuItem Header="2 s"    Click="OnFadeOut" Tag="2"/>
                                                     <MenuItem Header="4 s"    Click="OnFadeOut" Tag="4"/>
                                                 </MenuItem>
-                                                <!-- The crossfade at this section's start (Daniel, 2026-10-28: "the crossfade
+                                                <!-- The crossfade at this section's start (the owner, 2026-10-28: "the crossfade
                                                      thingy… a very narrow tall X"). Every splice has had 5 ms since 2026-09-24;
                                                      this picks a longer one for this splice. PrepareLaneMenu ticks the one in force. -->
                                                 <MenuItem Header="Crossfade from the section before" Tag="xfade">
@@ -640,7 +640,7 @@
                 <ProgressBar DockPanel.Dock="Right" Width="150" Height="4" Margin="12,0,0,0"
                              Minimum="0" Maximum="1" Value="{Binding BusyProgress}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolVis}}"/>
-                <!-- What Ctrl+Z would take back (Daniel, 2026-10-28), at the right-hand end. -->
+                <!-- What Ctrl+Z would take back (the owner, 2026-10-28), at the right-hand end. -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding UndoHint}" Style="{StaticResource Body}" Opacity="0.65"
                            Margin="16,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
                 <TextBlock Text="{Binding Status}" Style="{StaticResource Body}" TextTrimming="CharacterEllipsis"/>

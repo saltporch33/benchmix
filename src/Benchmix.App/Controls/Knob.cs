@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace Benchmix.App.Controls;
 
-/// <summary>What a knob's number means when it is typed in (Daniel, 2026-10-12).</summary>
+/// <summary>What a knob's number means when it is typed in (the owner, 2026-10-12).</summary>
 public enum KnobUnit
 {
     /// <summary>Not typed in.</summary>
@@ -419,7 +419,7 @@ public sealed class Knob : FrameworkElement
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The knob under the pointer takes the wheel, clicked or not — kept on purpose (Daniel,
+    /// The knob under the pointer takes the wheel, clicked or not — kept on purpose (the owner,
     /// 2026-10-27: "retain functionality of hovering over knobs and wheeling to make adjustments
     /// there"). Scrolling the tracks with the wheel is for the waveforms, where there is no knob.
     /// </remarks>

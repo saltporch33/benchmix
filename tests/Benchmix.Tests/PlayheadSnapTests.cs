@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Snapping to the playhead (Daniel, 2026-10-27: "should be able to snap to play marker"). A
+/// Snapping to the playhead (the owner, 2026-10-27: "should be able to snap to play marker"). A
 /// section dragged, a group dragged, an end trimmed and a tempo ramp's dot all land on the playhead
 /// when it is the nearest thing within the snap distance — exactly, in frames. A section edge wins
 /// a tie, so a butt join is never lost to it, and Ctrl frees the drag. The song is a ramp, so a

@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Joining sections back into one (Daniel, 2026-10-12): "sometimes i split to extract just a part of
+/// Joining sections back into one (the owner, 2026-10-12): "sometimes i split to extract just a part of
 /// a song, and move it to a diff track, but then I just want the original song to go back to
 /// normal." On a ramp source (value == position), so where every frame came from is in the audio.
 /// </summary>

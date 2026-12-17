@@ -41,7 +41,7 @@ public sealed record TrackAnalysis
 /// Tempo and key for a track.
 ///
 /// Policy, decided by measurement rather than preference (see docs/SPIKE-03-analysis.md): read
-/// the file's tags first, and only analyse the audio when a tag is missing. On Daniel's own
+/// the file's tags first, and only analyse the audio when a tag is missing. On the owner's own
 /// library that is 97% of BPMs and 91% of keys already known and correct. The tempo detector
 /// scored 94% exact with nothing outright wrong, so it is trusted when it has to run; the key
 /// detector scored 47%, so its output is always labelled an estimate and never applied silently.

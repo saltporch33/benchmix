@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// The S button (Daniel, 2026-10-27): a click solos that track alone, Ctrl+click adds it to the
+/// The S button (the owner, 2026-10-27): a click solos that track alone, Ctrl+click adds it to the
 /// ones already soloed. What plays is measured: a solo render is compared, sample for sample, with
 /// a session that holds only the tracks that should be heard. The two songs are ramps running
 /// opposite ways, so any of the other one leaking in shows.

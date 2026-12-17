@@ -1,5 +1,5 @@
 """
-Draws Benchmix's icon (Daniel, 2026-10-12: "please give benchmix shortcut a simple graphical icon so
+Draws Benchmix's icon (the owner, 2026-10-12: "please give benchmix shortcut a simple graphical icon so
 i know what i'm clicking in windows") and writes src/Benchmix.App/Benchmix.ico.
 
 A blue tile in the app's accent colour with a white waveform on it: two songs' worth of bars, the

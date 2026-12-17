@@ -19,7 +19,7 @@ public sealed record EditResult(bool Changed, string Message, ClipModel? Clip = 
 /// <summary>
 /// What Copy and Cut hold: sections, each placed from the start of the piece in the frames of the
 /// track they came off, and how long the piece is — the gaps in it included. A copied section is a
-/// piece of one; a marked stretch (Daniel, 2026-10-12) is a piece of whatever was in it.
+/// piece of one; a marked stretch (the owner, 2026-10-12) is a piece of whatever was in it.
 /// </summary>
 public sealed record Piece(IReadOnlyList<ClipModel> Clips, long LengthFrames)
 {
@@ -77,7 +77,7 @@ public static class TimelineEditor
     /// when that start is a join the engine crossfades: the section before ends on the very frame
     /// this one starts, does not continue into it (a seam gets nothing: not one sample changes), and
     /// neither side has a fade of its own. 0 everywhere else — a gap, a seam, a faded edge, a first
-    /// section. This is what the lane draws as the X (Daniel, 2026-10-28), from the same rule the
+    /// section. This is what the lane draws as the X (the owner, 2026-10-28), from the same rule the
     /// engine fades by (<see cref="ClipTimeline.ButtJoinAfter"/>), and never longer than the section:
     /// the engine ends the fade with the section too.
     /// </summary>
@@ -303,7 +303,7 @@ public static class TimelineEditor
            && StartFrameOf(later, s) - StartFrameOf(earlier, s) == SourceStartFrameOf(later, s) - SourceStartFrameOf(earlier, s);
 
     /// <summary>
-    /// The section a lone selected section joins with (Daniel, 2026-10-12): the one straight after
+    /// The section a lone selected section joins with (the owner, 2026-10-12): the one straight after
     /// it on the track if that lines up with it, otherwise the one straight before it; null if
     /// neither does.
     /// </summary>
@@ -339,7 +339,7 @@ public static class TimelineEditor
     }
 
     /// <summary>
-    /// Joins sections of one song back into one (Daniel, 2026-10-12): the first is stretched to
+    /// Joins sections of one song back into one (the owner, 2026-10-12): the first is stretched to
     /// end where the last does, and any gap between them — where a piece was taken out — is the song
     /// again. Pieces that were only split play exactly as before; the piece taken out, wherever it
     /// went, is left alone. The outer fades are kept.
@@ -484,7 +484,7 @@ public static class TimelineEditor
 
     // ---------------------------------------------------------------- a marked stretch
 
-    // Daniel, 2026-10-12: "visually demarcate a start and end point within a track and copy, or
+    // The owner, 2026-10-12: "visually demarcate a start and end point within a track and copy, or
     // cut, and then paste that chunk elsewhere". A stretch is a span of one track's own frames,
     // [start, end), wherever its edges fall: inside a section, between two, or in a gap.
 

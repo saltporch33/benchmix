@@ -4,7 +4,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// The tempo map's warp stage (warp markers, Daniel, 2026-10-18): each marker pins a point of a
+/// The tempo map's warp stage (warp markers, the owner, 2026-10-18): each marker pins a point of a
 /// track's audio to a point of its tempo, and the audio between two markers is spread evenly.
 /// Every expected value comes from the warp written out in <see cref="Spread"/> and the tempo
 /// integral written out in <see cref="RampIntegral"/> — never from the map itself.

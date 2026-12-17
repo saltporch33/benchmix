@@ -6,7 +6,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Following Windows' choice of sound output (Daniel, 2026-10-12): "just disconnected my headphones
+/// Following Windows' choice of sound output (the owner, 2026-10-12): "just disconnected my headphones
 /// from bluetooth while app was open and then the app stopped playing audio altogether". Driven
 /// through fake outputs whose streams the test pulls by hand, so nothing here touches a real
 /// device. The signal is a 431 Hz sine — never 440 near anything with a delay — and every check of

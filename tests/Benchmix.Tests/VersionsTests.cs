@@ -5,7 +5,7 @@ using Xunit;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// Versions beside a project (Daniel: "auto-save + version history";
+/// Versions beside a project (the owner: "auto-save + version history";
 /// built 2026-10-29). Every Save keeps a dated copy, autosave keeps one every ten minutes while
 /// edits go on, the list reads them back newest first, and a restore is a plain read of one. The
 /// autosave itself lives in the view-model and is proved by <c>--buttontest</c>.

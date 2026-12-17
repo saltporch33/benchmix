@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace Benchmix.Tests;
 
 /// <summary>
-/// MP3 render (Daniel: "please also add mp3 mixdown option to desktop
+/// MP3 render (the owner: "please also add mp3 mixdown option to desktop
 /// version"; built 2026-10-29). The MP3 is Windows' own encoder fed the blocks the WAV gets, so
 /// every test here decodes the MP3 back and measures it against the WAV of the same render — a
 /// length, a lag, a residual — never a number on its own.

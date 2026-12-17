@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace Benchmix.App.Controls;
 
 /// <summary>
-/// One warp marker as the lane draws it (Daniel, 2026-10-18): where its beat is heard on the
+/// One warp marker as the lane draws it (the owner, 2026-10-18): where its beat is heard on the
 /// timeline, where the stretch of audio leading up to it starts — the marker before it, or the
 /// track's start — and how much that stretch is spread ("+0.8%"), null when it is not.
 /// </summary>
