@@ -20,15 +20,22 @@
     refused on the lower track and taken on the top one with the rows kept, and the two carried
     together with one hold.
 
+    Milestone 4 (2026-12-17) adds: a word split out and censored through the Censor button, reversed,
+    then muffled, then put back, and Undo bringing the muffle back.
+
+    -Rotation 1 turns the screen a quarter turn before the app starts (and back to 0 at the end):
+    on the hidden tablet, whose natural way up is landscape, 0 is landscape and 1 is portrait.
+
     Not driven here, because Android's input tool has one finger: the two-finger zoom. That is
     covered by the gesture tests on the PC and by a hand on the real phone.
 
-    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\phone-check.ps1 [-Apk <path>] [-ShotDir <dir>]
+    Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\phone-check.ps1 [-Apk <path>] [-ShotDir <dir>] [-Rotation 0|1]
     Exit:   0 = every check passed; 1 = one failed, or the phone or the app could not be driven
 #>
 param(
     [string]$Apk,
-    [string]$ShotDir
+    [string]$ShotDir,
+    [ValidateSet(0, 1)][int]$Rotation = 0
 )
 
 $tools = if ($env:BENCHMIX_ANDROID_TOOLS) { $env:BENCHMIX_ANDROID_TOOLS } else { Join-Path $env:USERPROFILE 'Benchmix-Android-Tools' }
@@ -95,11 +102,11 @@ function Trace {
     $g = $m.Groups
     $clips = @()
     foreach ($c in ($g[21].Value -split ' ' | Where-Object { $_ })) {
-        $cm = [regex]::Match($c, '^(\d+):([\d.]+)-([\d.]+)(\*?)(x?)$')
+        $cm = [regex]::Match($c, '^(\d+):([\d.]+)-([\d.]+)(\*?)(x?)([rm]?)$')
         if ($cm.Success) {
             $clips += [pscustomobject]@{ Track = [int]$cm.Groups[1].Value; StartText = $cm.Groups[2].Value; EndText = $cm.Groups[3].Value
                 Start = [double]::Parse($cm.Groups[2].Value, $Inv); End = [double]::Parse($cm.Groups[3].Value, $Inv)
-                Selected = $cm.Groups[4].Value -eq '*'; Crossfaded = $cm.Groups[5].Value -eq 'x' }
+                Selected = $cm.Groups[4].Value -eq '*'; Crossfaded = $cm.Groups[5].Value -eq 'x'; Censor = $cm.Groups[6].Value }
         }
     }
     $tracks = @()
@@ -144,7 +151,7 @@ function TapButton($t, [int]$lane, [string]$which) {
     Sh "input tap $($t.ViewX + $bx) $($t.ViewY + $b.Y)" | Out-Null
 }
 function OnTrack($t, [int]$track) { @($t.Clips | Where-Object { $_.Track -eq $track }) }
-function Describe($t) { ($t.Clips | ForEach-Object { "$(if ($_.Track -gt 0) { "t$($_.Track+1):" })$($_.StartText)-$($_.EndText)$(if ($_.Selected) { '*' })$(if ($_.Crossfaded) { 'x' })" }) -join ' ' }
+function Describe($t) { ($t.Clips | ForEach-Object { "$(if ($_.Track -gt 0) { "t$($_.Track+1):" })$($_.StartText)-$($_.EndText)$(if ($_.Selected) { '*' })$(if ($_.Crossfaded) { 'x' })$($_.Censor)" }) -join ' ' }
 
 # ---- reading the WAVs back on the PC ----
 Add-Type -TypeDefinition @'
@@ -296,6 +303,9 @@ A push $song '/sdcard/Download/Check Song.wav' | Out-Null
 $installed = (A install -r $Apk | Select-Object -Last 1) -join ''
 if ($installed -notmatch 'Success') { Write-Host "install failed: $installed"; exit 1 }
 Sh "pm clear $Pkg" | Out-Null                                  # a phone with no projects: the same start every time
+Sh 'settings put system accelerometer_rotation 0' | Out-Null
+Sh "settings put system user_rotation $Rotation" | Out-Null
+Start-Sleep -Seconds 1
 A logcat -c | Out-Null
 Sh "am start -W -n $Pkg/.MainActivity --ez trace true" | Out-Null
 
@@ -694,7 +704,46 @@ Tap-Text @('Select several') | Out-Null
 $t = Wait-For { param($x) ($x.Modes -contains 'snap') -and -not ($x.Modes -contains 'select') } 6
 Shot '10-carried-two'
 
-# ---- 22. a four-minute MP3 opens, and opens again from the project list ----
+# ---- 22. Censor: a word split out of the song's track, reversed, muffled, put back; Undo ----
+Tap-Text @('Fit') | Out-Null
+$t = Wait-For { param($x) $x.Lanes.Count -eq 2 } 6
+$w = @(OnTrack $t 0 | Sort-Object { $_.End - $_.Start } -Descending)[0]
+$len = $w.End - $w.Start
+Sh "input tap $(X $t ($w.Start + 0.1 * $len)) $(LaneY $t 0)" | Out-Null      # the song's track is the one cut
+$t = Wait-For { param($x) $x.Active -eq 0 } 6
+foreach ($at in @(0.4, 0.6)) {
+    $want = $w.Start + $at * $len
+    Sh "input tap $(X $t $want) $(RulerY $t)" | Out-Null
+    $t = Wait-For { param($x) [Math]::Abs($x.Playhead - $want) -lt 0.05 } 6
+    Tap-Text @('Split') | Out-Null
+    $n = @(OnTrack $t 0).Count
+    $t = Wait-For { param($x) @(OnTrack $x 0).Count -eq $n + 1 } 6
+}
+$word = @(OnTrack $t 0 | Where-Object { $_.Start -gt $w.Start + 0.3 * $len -and $_.End -lt $w.Start + 0.7 * $len })
+$beforeCensor = Describe $t
+if ($word.Count -eq 1) {
+    $word = $word[0]
+    Sh "input tap $(X $t (($word.Start + $word.End) / 2)) $(LaneY $t 0)" | Out-Null
+    $t = Wait-For { param($x) @(OnTrack $x 0 | Where-Object { $_.Selected -and $_.StartText -eq $word.StartText }).Count -eq 1 } 6
+}
+function Censored($x, [string]$how) { @(OnTrack $x 0 | Where-Object { $_.StartText -eq $word.StartText -and $_.EndText -eq $word.EndText -and $_.Censor -eq $how }).Count -eq 1 }
+$steps = @(
+    @{ Item = 'Reverse*'; Undo = 'reverse clip'; How = 'r'; Says = '^Reversed the clip'; Name = 'Censor > Reverse reverses the word in place, and nothing else changes' },
+    @{ Item = 'Muffle*'; Undo = 'muffle clip'; How = 'm'; Says = '^Muffled the clip'; Name = 'Censor > Muffle muffles the reversed word instead, in place' },
+    @{ Item = 'Put the words back'; Undo = 'uncensor clip'; How = ''; Says = '^Put the words back in the clip'; Name = 'Censor > Put the words back plays the song there again' }
+)
+foreach ($step in $steps) {
+    $offered = (Tap-Text @('Censor')) -and (Tap-Text @($step.Item))
+    $t = Wait-For { param($x) $x.Undo -eq $step.Undo } 10
+    $same = $t -and (((Describe $t) -replace '[*xrm]', '') -eq ($beforeCensor -replace '[*xrm]', ''))      # where every clip is; the joins' X may come and go
+    Check $step.Name ($offered -and $same -and (Censored $t $step.How) -and $t.Status -match $step.Says) ("clips: $(if ($t) { Describe $t }); status: $(if ($t) { $t.Status })")
+    if ($step.How -eq 'r') { Shot '11-censored' }
+}
+Tap-Text @('Undo') | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'muffle clip' } 6
+Check 'Undo after putting the words back brings the muffle back' ($t -and (Censored $t 'm')) ("clips: $(if ($t) { Describe $t })")
+
+# ---- 23. a four-minute MP3 opens, and opens again from the project list ----
 $long = Join-Path $work 'long-song.mp3'
 if (-not (Test-Path $long)) {
     Add-Type -TypeDefinition @'
@@ -762,6 +811,7 @@ if (-not (Test-Path $long)) {
 
 Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav' '/sdcard/Download/Check Song (edit).mp3' /sdcard/benchmix-ui.xml /sdcard/benchmix-shot.png" | Out-Null
 
+Sh 'settings put system user_rotation 0' | Out-Null
 $crash = A logcat -d -s 'AndroidRuntime:E' | Select-String -SimpleMatch 'FATAL EXCEPTION'
 if ($crash) { Check 'The app never crashed' $false 'a crash is in the log' }
 

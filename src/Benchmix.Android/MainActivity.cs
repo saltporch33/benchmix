@@ -183,6 +183,7 @@ public partial class MainActivity : Activity
         several.AddView(Ui.MakeButton(this, "Cut", () => { if (!_busy) _editor?.CutSelection(); }), Ui.Spaced(this));
         _paste = Ui.MakeButton(this, "Paste", () => { if (!_busy) _editor?.Paste(); });
         several.AddView(_paste, Ui.Spaced(this));
+        several.AddView(Ui.MakeButton(this, "Censor", ShowCensor, "Censor the selected clip"), Ui.Spaced(this));
 
         // Zoom has buttons as well as the pinch: a pinch cannot be tried before the app is on a real
         // phone, and without a way to zoom no cut could be placed.
@@ -215,9 +216,52 @@ public partial class MainActivity : Activity
         _root.AddView(_editorScreen);
     }
 
+    /// <summary>
+    /// The rows of buttons in one line where they all fit across the screen (a tablet, or a phone on
+    /// its side), stacked where they do not; on a phone on its side they stay in one line anyway,
+    /// scrolling, because height is what is short there.
+    /// </summary>
     private void ArrangeTools()
-        => _toolRows.Orientation = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape
-            ? Orientation.Horizontal : Orientation.Vertical;
+    {
+        int across = 0;
+        int unbounded = View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified);
+        for (int i = 0; i < _toolRows.ChildCount; i++)
+        {
+            var row = _toolRows.GetChildAt(i)!;
+            row.Measure(unbounded, unbounded);
+            var margins = row.LayoutParameters as ViewGroup.MarginLayoutParams;
+            across += row.MeasuredWidth + (margins?.LeftMargin ?? 0) + (margins?.RightMargin ?? 0);
+        }
+        bool fits = across <= Resources!.DisplayMetrics!.WidthPixels;
+        bool sideways = Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
+        _toolRows.Orientation = fits || sideways ? Orientation.Horizontal : Orientation.Vertical;
+    }
+
+    /// <summary>Censor (milestone 4): how to hide the words of what is selected, or put them back.</summary>
+    private void ShowCensor()
+    {
+        var editor = _editor;
+        if (editor is null || _busy) return;
+        if (editor.SelectedIds.Count == 0) { _ = CensorAsync(editor, CensorKind.Reverse); return; }   // says to tap a clip first
+        var items = new List<(string Text, CensorKind Kind)>
+        {
+            ("Reverse (play it backwards)", CensorKind.Reverse),
+            ("Muffle (as if through a wall)", CensorKind.Muffle),
+        };
+        if (editor.SelectionHasCensored) items.Add(("Put the words back", CensorKind.None));
+        int n = editor.SelectedIds.Count;
+        new AlertDialog.Builder(this)
+            .SetTitle(n == 1 ? "Censor the clip" : $"Censor {n} clips")!
+            .SetItems(items.Select(i => i.Text).ToArray(), (_, e) => _ = CensorAsync(editor, items[e.Which].Kind))!
+            .Show();
+    }
+
+    private async Task CensorAsync(PhoneEditor editor, CensorKind kind)
+    {
+        _busy = true;
+        try { await editor.CensorSelectionAsync(kind); }
+        finally { _busy = false; RefreshAll(); }
+    }
 
     public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
     {
@@ -524,7 +568,7 @@ public partial class MainActivity : Activity
         var clips = new List<string>();
         for (int t = 0; t < editor.TrackCount; t++)
             foreach (var c in editor.ClipsOn(t))
-                clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}"));
+                clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}{(c.Censor == CensorKind.Reverse ? "r" : c.Censor == CensorKind.Muffle ? "m" : "")}"));
         var tracks = Enumerable.Range(0, editor.TrackCount).Select(t => editor.TrackInfo(t))
                                .Select(t => $"{t.Index}:{(t.Muted ? "M" : "")}{(t.Soloed ? "S" : "")}{(t.Heard ? "" : "-")}");
         var modes = new List<string>();

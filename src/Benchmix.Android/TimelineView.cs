@@ -149,7 +149,9 @@ internal sealed class TimelineView : View
         int tracks = Math.Max(1, _editor?.TrackCount ?? 1);
         float top = (float)_layout.RulerBottom + gap;
         float room = Height - top - gap * tracks;
-        float lane = Math.Clamp(room / tracks, Ui.Dp(context, 110), Ui.Dp(context, 300));
+        // At least 110 dp a lane, scrolling if the screen is short; on a tall screen, a tablet's, the
+        // lanes share all of the height, so the waves are as big as the room allows.
+        float lane = Math.Max(room / tracks, Ui.Dp(context, 110));
         for (int i = 0; i < tracks; i++)
         {
             _layout.Lanes.Add((top, top + lane));
@@ -357,6 +359,21 @@ internal sealed class TimelineView : View
             canvas.DrawRoundRect(_rect, corner, corner, _fill);
 
             if (clip.Audio is not null) DrawWave(canvas, clip, x0, x1, mid, half, rate, track.Heard && !clip.Muted);
+
+            if (clip.Censor != CensorKind.None)
+            {
+                // A censored clip (milestone 4): washed in red, and says how, where there is room.
+                _fill.Color = Color.Argb(64, Ui.Censor.R, Ui.Censor.G, Ui.Censor.B);
+                canvas.DrawRoundRect(_rect, corner, corner, _fill);
+                string how = clip.Censor == CensorKind.Reverse ? "Reversed" : "Muffled";
+                float pad = Ui.Dp(context, 5);
+                if (x1 - x0 > _text.MeasureText(how) + 2 * pad)
+                {
+                    _text.Color = Ui.Text;
+                    canvas.DrawText(how, (float)Math.Max(x0, 0) + pad, (float)bodyTop + _text.TextSize + pad / 2, _text);
+                    _text.Color = Ui.Dim;
+                }
+            }
 
             bool held = clip.Selected && holding;
             _line.SetStyle(Paint.Style.Stroke);

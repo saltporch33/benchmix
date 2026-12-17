@@ -1,6 +1,6 @@
 # Benchmix for Android
 
-*Started 2026-12-02. Milestones 1, 2 and 3 of four are built. This file says what the phone app is,
+*Started 2026-12-02. All four milestones are built (4 on 2026-12-17), for phones and tablets. This file says what the phone app is,
 how it is put together, how it is built on this PC, and what has and has not been proven about it.*
 
 ## What it is
@@ -31,7 +31,7 @@ phone it is built for is his own, on Android 16. iOS may follow.
 | 1. One track | Open a song through the file picker, waveform, play and pause, playhead, zoom and scroll, split, delete, move with snapping, the crossfade at a splice, undo and redo, autosave, WAV export, a limiter switch, a self-check | built 2026-12-02; tried on his phone 2026-12-05 |
 | 2. Two tracks | A second track, dragging clips between them, mute and solo, mixdown of what is audible, MP3 export, trimming a clip by its ends; and the fixes from his report on milestone 1 | built 2026-12-05 |
 | 3. Several at once | Select several, copy, cut, paste, repeat, looping, carrying several with one hold | built 2026-12-17 |
-| 4. Censoring | Mark a range; reverse it or muffle it | not started |
+| 4. Censoring | A clip's words reversed or muffled, and put back; and tablets (below) | built 2026-12-17 |
 
 ## How it is put together
 
@@ -134,12 +134,35 @@ landed on, for good.
 | Paste | **Paste**: what was held, at the playhead, on the track last touched (it has a blue bar down its left edge). It overwrites what is under it; several each clear only their own span. Clips held off both tracks go onto the top track, keeping their rows; on the lower one Paste says so and does nothing. What lands is selected. Dim until something is held. | 3 |
 | Repeat | **Repeat**: a copy of the selection straight after it, on its very last frame, crossfaded. The copy is selected, so pressing again walks the loop along. | 3 |
 | Loop | **Loop** (lit while on): the selected clip's handles move to the outer ends of the loop it is in, drawn green, and dragging one repeats the clip — out for more, back for fewer. In whole repeats with Snap on; with Snap off it stops where it is let go and the last repeat is cut part-way. The edge between two repeats is not a handle. | 3 |
+| Censor | Split either side of the word, tap the clip, **Censor**: *Reverse* (the song's own words played backwards), *Muffle* (as if through a wall), or *Put the words back*. On several selected clips at once; one undo step. A censored clip is washed red and says how. | 4 |
 | Carry several | Press and hold one of several selected clips: they all go, by the same frames. On one track they can go onto the other; across both they stay on theirs. With Select on, holding a clip not yet selected adds it first. | 3 |
 
 The − and + buttons are there because a pinch could not be tried before the app was on a real
-phone, and without a way to zoom no cut can be placed. Since milestone 3 the buttons sit in three
-rows when the phone is upright — ▶ ↩ Split Delete Repeat; Select Copy Cut Paste; Snap Loop − + Fit —
-and in one line when it is on its side, which scrolls sideways where it does not fit.
+phone, and without a way to zoom no cut can be placed. The buttons sit in three rows —
+▶ ↩ Split Delete Repeat; Select Copy Cut Paste Censor; Snap Loop − + Fit — and in one line wherever
+they all fit across the screen (a tablet either way up, in practice) or the phone is on its side,
+where the line scrolls sideways what does not fit.
+
+**Phones and tablets** (his words, 2026-12-17: *"should be phone and tablet friendly."*). The app
+turns with the screen without starting again, and lays itself out by the room it has: the two
+lanes share all of the height left over (at least 110 dp each, scrolling below that), and the
+button rows go into one line when they fit across. Checked on a hidden tablet as well as the
+hidden phone: `phone-start.ps1 -Tablet` (2560 x 1600 at 320 dpi, 1280 x 800 dp), and
+`phone-check.ps1 -Rotation 0` and `-Rotation 1` for its two ways up.
+
+**Censoring** (milestone 4; his list: *"add censorship to obscure foul language without having to
+go totally silent"*). A clip is censored by writing its stretch of the song, reversed or muffled,
+to a file of its own in the project's `censored` folder, with a `.json` beside it saying which song
+and which frames it came from, and pointing the clip at that file, as a clip pasted from another
+song points at that song (`Censor`, `PhoneEditor.CensorSelectionAsync`). So Engine and Core are
+unchanged, preview and export are the one signal path, and a censored clip splits, moves, copies
+and loops like any other. The file carries 0.25 s of the same treatment either side, so the
+crossfade out of a censored clip fades from more of it, not from silence. The muffle is a
+fourth-order Butterworth low-pass at 350 Hz. A clip censored the other way is redone from the
+song, never from the censored sound, and *Put the words back* is positional: half of a reversed
+clip put back plays that half's own words. Censoring is refused past 30 s: it is for a word or a
+line. The files in `censored` are not strays; an undone censor leaves its file, which costs a few
+hundred KB.
 
 **Milestone 3 is the desktop's code, again.** Copy and Paste of one clip are `Piece` and
 `TimelineEditor.Paste`, of several `SectionSelection.Copy` and `Paste`; Repeat is
@@ -229,7 +252,8 @@ late, 0 ms longer); Windows' does not.
 From 2026-12-17 a release is named by a three-part number, the same on every platform: the first
 number for an overhaul, the second for new features, the third for fixes, and "beta" while it is
 being tried out (`1.1.0-beta` in the APK, shown as "1.1.0 beta"). The PC's v2026.10.29.7 is the 1.0
-line; the phone's milestone 3 is the first numbered release, 1.1.0 beta. The dated releases keep
+line; the phone's milestone 3 is the first numbered release, 1.1.0 beta; milestone 4 with tablets
+is 1.2.0 beta. The dated releases keep
 their names. The version code Android compares is still the build's date and build of the day
 (`yyMMddNN`), so it keeps climbing past the dated builds' and each APK installs over the last.
 
@@ -241,7 +265,7 @@ installed into Windows and nothing is added to PATH.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\android\setup-tools.ps1 -AcceptAndroidSdkLicence -WithEmulator -WithNdk
-powershell -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 -Version 1.1.0-beta
+powershell -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 -Version 1.2.0-beta
 ```
 
 | Script | What it does |
@@ -305,7 +329,9 @@ track 2, a trim by its handle, M, S, an export with track 2 muted that must end 
 the same mix as an MP3 decoded by Windows and measured against that WAV, and a four-minute MP3
 opened and opened again; then (milestone 3) Repeat, a loop pulled out by its handle with Loop on,
 Copy and Paste onto track 2 at the playhead, Select on a clip on each track, Cut, Paste refused on
-track 2 and taken on the top track with the rows kept, and the two carried together by one hold.
+track 2 and taken on the top track with the rows kept, and the two carried together by one hold;
+then (milestone 4) a word split out, reversed, muffled and put back through the Censor button, and
+Undo. The same run goes on the hidden tablet, landscape and portrait.
 
 The numbers are in `docs/VERIFICATION.md`.
 
@@ -313,6 +339,10 @@ The numbers are in `docs/VERIFICATION.md`.
 
 - **Nobody has heard anything.** Every claim here is a measurement. The test phone has no sound
   hardware at all.
+- **Censoring has never been heard** (built 2026-12-17). Whether a muffled word is beyond
+  understanding, and whether reversing or muffling is the better disguise, is for his ears;
+  `CensorTests` measures the muffle on tones (3 kHz down more than 50 dB, 100 Hz within 0.5 dB).
+- **No real tablet has run it.** The tablet checks are an emulator's screen size and density.
 - **Milestone 3 has not been on a phone in a hand** (built 2026-12-17). How Select, Loop and the
   three rows of buttons feel, and whether the blue bar says clearly enough which track Paste goes
   to, are for his test.
