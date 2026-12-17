@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Benchmix.Core;
 using Benchmix.Core.Model;
 using Benchmix.Core.Persistence;
@@ -26,6 +27,13 @@ public interface IPhoneOutput
 public sealed record ClipVisual(
     Guid Id, int TrackIndex, double StartSeconds, double EndSeconds, long SourceStartFrame, long LengthFrames,
     AudioClip? Audio, bool Selected, bool Muted, double CrossfadeSeconds);
+
+/// <summary>
+/// The two ends a loop is dragged by (milestone 3): the outer ends of the run of repeats the one
+/// selected clip belongs to — the start of its first clip and the end of its last — on one track.
+/// A clip on its own is a run of one.
+/// </summary>
+public sealed record LoopEnds(int TrackIndex, Guid FirstId, double StartSeconds, Guid LastId, double EndSeconds);
 
 /// <summary>One track as its lane shows it: its name, its M and S, and whether it can be heard.</summary>
 public sealed record TrackVisual(int Index, string Name, bool Muted, bool Soloed, bool Heard);
@@ -58,9 +66,20 @@ public sealed class PhoneEditor : IDisposable
     private readonly UndoStack _undo = new();
     private readonly HashSet<Guid> _selected = new();
     private SectionMove? _move;
+    private GroupMove? _group;
     private Guid _moveClipId;
     private SectionTrim? _trim;
     private TrackModel? _trimTrack;
+    private LoopDrag? _loop;
+    private TrackModel? _loopTrack;
+    private int _loopRepeatsShown;
+    private bool _selectMode, _loopMode;
+
+    // What Copy and Cut hold (milestone 3): one clip as a piece, with the track it came off, or
+    // several as a group. Never both. Kept for as long as the project is open.
+    private Piece? _clipboard;
+    private TrackModel? _clipboardFrom;
+    private SectionGroup? _clipboardGroup;
     private DateTime _lastEditUtc;
     private bool _disposed;
 
@@ -105,11 +124,42 @@ public sealed class PhoneEditor : IDisposable
     /// <summary>What Undo would take back, or null.</summary>
     public string? UndoLabel => _undo.NextUndoLabel;
 
-    /// <summary>True while a clip is held: carried, or one of its ends dragged. Every other edit waits until it is let go.</summary>
-    public bool IsMoving => _move is not null || _trim is not null;
+    /// <summary>
+    /// True while a clip is held: carried (alone or with the others selected), one of its ends
+    /// dragged, or a loop's end pulled out. Every other edit waits until it is let go.
+    /// </summary>
+    public bool IsMoving => _move is not null || _group is not null || _trim is not null || _loop is not null;
 
     /// <summary>True while one end of a clip is being dragged.</summary>
     public bool IsTrimming => _trim is not null;
+
+    /// <summary>True while a loop's end is being pulled out or pushed back.</summary>
+    public bool IsLooping => _loop is not null;
+
+    /// <summary>
+    /// The Select button (milestone 3, 2026-12-17): while it is on, a tap adds a clip to the
+    /// selection or takes it out again, and a tap in a gap leaves the selection as it is — the
+    /// phone's Ctrl+click. Turning it off keeps what is selected.
+    /// </summary>
+    public bool SelectMode
+    {
+        get => _selectMode;
+        set { if (_selectMode == value) return; _selectMode = value; Changed?.Invoke(); }
+    }
+
+    /// <summary>
+    /// The Loop button (milestone 3), the desktop's LOOP MODE: while it is on, the one selected
+    /// clip's handles sit at the outer ends of the loop it belongs to, and dragging one repeats the
+    /// clip instead of trimming it.
+    /// </summary>
+    public bool LoopMode
+    {
+        get => _loopMode;
+        set { if (_loopMode == value) return; _loopMode = value; Changed?.Invoke(); }
+    }
+
+    /// <summary>True when Copy or Cut has put something where Paste can find it.</summary>
+    public bool HasClipboard => _clipboard is not null || _clipboardGroup is not null;
 
     // ---------------------------------------------------------------- opening
 
@@ -365,15 +415,28 @@ public sealed class PhoneEditor : IDisposable
 
     /// <summary>
     /// A tap on a track: the clip under it becomes the selection, or the selection is cleared when
-    /// the tap lands in a gap. Either way that track is now the one Split cuts.
+    /// the tap lands in a gap. Either way that track is now the one Split cuts and Paste pastes onto.
+    /// With <see cref="SelectMode"/> on, the clip is added to the selection or taken out of it
+    /// instead, and a tap in a gap changes nothing but the track.
     /// </summary>
     public void Tap(int trackIndex, double timelineSeconds)
     {
         if (IsMoving) return;
         if (trackIndex >= 0 && trackIndex < TrackCount) ActiveTrack = trackIndex;
         var hit = ClipAt(trackIndex, timelineSeconds);
-        _selected.Clear();
-        if (hit is not null) _selected.Add(hit.Id);
+        if (SelectMode)
+        {
+            if (hit is not null)
+            {
+                if (!_selected.Remove(hit.Id)) _selected.Add(hit.Id);
+                Status = _selected.Count switch { 0 => "Nothing selected.", 1 => "1 clip selected.", int n => $"{n} clips selected." };
+            }
+        }
+        else
+        {
+            _selected.Clear();
+            if (hit is not null) _selected.Add(hit.Id);
+        }
         Changed?.Invoke();
     }
 
@@ -480,10 +543,27 @@ public sealed class PhoneEditor : IDisposable
     /// Picks a clip up, after a press and hold. It becomes the selection. From here until
     /// <see cref="EndMove"/> every other edit is refused, as the desktop refuses them while
     /// something is held under the mouse.
+    ///
+    /// <para>
+    /// Held when it is one of several selected, it carries them all, as one, with the desktop's
+    /// <see cref="GroupMove"/> (milestone 3). With <see cref="SelectMode"/> on, a clip held that
+    /// was not selected joins the selection first and carries the rest with it.
+    /// </para>
     /// </summary>
     public bool BeginMove(Guid clipId)
     {
         if (IsMoving || Find(clipId) is not { } found) return false;
+        if (SelectMode && _selected.Count > 0) _selected.Add(clipId);
+        if (_selected.Contains(clipId) && _selected.Count >= 2)
+        {
+            var pairs = SelectedPairs();
+            PushUndo($"move {pairs.Count} clips");
+            _group = new GroupMove(Session, pairs, found.Clip);
+            _moveClipId = clipId;
+            ActiveTrack = Session.Project.Tracks.IndexOf(found.Track);
+            Changed?.Invoke();
+            return true;
+        }
         PushUndo("move clip");
         _move = new SectionMove(Session, found.Track, found.Clip);
         _moveClipId = clipId;
@@ -502,8 +582,20 @@ public sealed class PhoneEditor : IDisposable
     /// <returns>True when this move snapped and the one before it did not: the moment to tick.</returns>
     public bool DragMoveTo(int trackIndex, double proposedStartSeconds, double pixelsPerSecond, double snapRadiusPixels)
     {
-        if (_move is null) return false;
         var tracks = Session.Project.Tracks;
+        if (_group is { } group)
+        {
+            bool had = SnapLineSeconds is not null;
+            // A group on one track may go onto the other; one across both stays on its tracks.
+            var onto = trackIndex >= 0 && trackIndex < tracks.Count ? tracks[trackIndex] : null;
+            group.DragTo(onto, proposedStartSeconds, SnapFor(pixelsPerSecond, snapRadiusPixels));
+            foreach (var t in group.Touched) Session.Apply(t);
+            if (group.Destination is { } d) ActiveTrack = tracks.IndexOf(d);
+            SnapLineSeconds = group.SnapLineSeconds;
+            Changed?.Invoke();
+            return SnapLineSeconds is not null && !had;
+        }
+        if (_move is null) return false;
         var from = _move.Current;
         var target = trackIndex >= 0 && trackIndex < tracks.Count ? tracks[trackIndex] : from;
         bool was = SnapLineSeconds is not null;
@@ -517,9 +609,17 @@ public sealed class PhoneEditor : IDisposable
         return SnapLineSeconds is not null && !was;
     }
 
-    /// <summary>Drops the held clip where it is. What it lands on is trimmed away, as on the desktop.</summary>
+    /// <summary>Drops the held clip, or clips, where they are. What they land on is trimmed away, as on the desktop.</summary>
     public EditResult EndMove()
     {
+        if (_group is { } group)
+        {
+            var moved = group.Commit();
+            _group = null;
+            SnapLineSeconds = null;
+            foreach (var t in group.Touched) Session.Apply(t);
+            return After(moved);
+        }
         if (_move is null) return EditResult.No("Nothing is being moved.");
         var move = _move;
         var result = move.Commit();
@@ -580,8 +680,217 @@ public sealed class PhoneEditor : IDisposable
     /// <summary>Lets go of whatever is held, a carried clip or a dragged end, where it is now.</summary>
     public void LetGo()
     {
-        if (_move is not null) EndMove();
+        if (_move is not null || _group is not null) EndMove();
         if (_trim is not null) EndTrim();
+        if (_loop is not null) EndLoop();
+    }
+
+    // ---------------------------------------------------------------- looping a clip (milestone 3)
+
+    /// <summary>
+    /// Where the loop handles are: with <see cref="LoopMode"/> on and one clip selected, the outer
+    /// ends of the run of repeats it belongs to (<see cref="LoopRun"/>); otherwise null. The edge
+    /// between two repeats is inside the loop and is not a handle, as on the desktop.
+    /// </summary>
+    public LoopEnds? LoopHandles()
+    {
+        if (!LoopMode || _selected.Count != 1 || Find(_selected.First()) is not { } found) return null;
+        if (TimelineEditor.LengthFramesOf(found.Clip, Session) <= 0) return null;
+        var run = LoopRun.Of(found.Track, found.Clip, Session);
+        var first = run.All[0];
+        var last = run.All[^1];
+        var track = found.Track;
+        return new LoopEnds(
+            Session.Project.Tracks.IndexOf(track),
+            first.Id, TimelineEditor.TimelineSecondsOfFrame(track, TimelineEditor.StartFrameOf(first, Session), Session),
+            last.Id, TimelineEditor.TimelineSecondsOfFrame(track, TimelineEditor.EndFrameOf(last, Session), Session));
+    }
+
+    /// <summary>
+    /// Takes hold of one outer end of a loop, to pull it out into more repeats or push it back
+    /// into fewer: the desktop's <see cref="LoopDrag"/>. <paramref name="clipId"/> is the clip at
+    /// that end (<see cref="LoopHandles"/>). The whole drag is one undo step.
+    /// </summary>
+    /// <param name="left">True for the loop's start, false for its end.</param>
+    public bool BeginLoop(Guid clipId, bool left)
+    {
+        if (IsMoving || Find(clipId) is not { } found) return false;
+        if (!LoopRun.Of(found.Track, found.Clip, Session).IsOuterEdge(found.Clip, left)) return false;
+        PushUndo("loop clip");
+        _loop = new LoopDrag(Session, found.Track, found.Clip, left);
+        _loopTrack = found.Track;
+        _loopRepeatsShown = 0;
+        _selected.Clear();
+        _selected.Add(_loop.Base.Id);
+        ActiveTrack = Session.Project.Tracks.IndexOf(found.Track);
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Puts the held end of the loop at <paramref name="edgeSeconds"/>. With Snap on it goes in
+    /// whole repeats, as on the desktop; with Snap off (the desktop's Ctrl) it goes exactly there
+    /// and the outermost repeat is cut part-way.
+    /// </summary>
+    /// <returns>True when the number of repeats has just changed: the moment to tick.</returns>
+    public bool DragLoopTo(double edgeSeconds)
+    {
+        if (_loop is null || _loopTrack is null) return false;
+        var result = _loop.DragTo(edgeSeconds, wholeRepeats: SnapEnabled);
+        Session.Apply(_loopTrack);
+        _selected.Clear();
+        _selected.Add(_loop.Base.Id);
+        Status = PhoneWords.Of(result.Message);
+        int shown = _loop.Repeats * 2 + (_loop.Partial ? 1 : 0);
+        bool changed = shown != _loopRepeatsShown;
+        _loopRepeatsShown = shown;
+        Changed?.Invoke();
+        return changed;
+    }
+
+    /// <summary>Lets go of the loop's end. Each repeat is a clip of its own from here, to cut, move or delete.</summary>
+    public EditResult EndLoop()
+    {
+        if (_loop is not { } loop) return EditResult.No("No loop is being pulled.");
+        _loop = null;
+        _loopTrack = null;
+        MarkDirty();
+        return Say(new EditResult(true, loop.Repeats == 0 && !loop.Partial
+            ? "Loop left as the one clip."
+            : $"Looped {loop.Repeats + 1}×{(loop.Partial ? " and a part" : "")}. Each repeat is a clip of its own now."));
+    }
+
+    // ---------------------------------------------------------------- copy, cut, paste, repeat (milestone 3)
+
+    /// <summary>
+    /// Copy: the selected clip, or every selected clip as they lie, onto the clipboard. Nothing on
+    /// the tracks changes, so there is nothing to undo.
+    /// </summary>
+    public EditResult CopySelection()
+    {
+        if (Refused() is { } no) return no;
+        var picked = SelectedPairs();
+        if (picked.Count == 0) return Say(EditResult.No("Tap a clip first, then Copy."));
+        if (!Remember(picked)) return Say(EditResult.No("Nothing to copy: the song those clips come from is missing."));
+        return Say(new EditResult(false, $"Copied {ClipboardWords()}. {PasteHint()}"));
+    }
+
+    /// <summary>Cut: Copy, then the clips go. The gaps stay, as after Delete. One undo step.</summary>
+    public EditResult CutSelection()
+    {
+        if (Refused() is { } no) return no;
+        var picked = SelectedPairs();
+        if (picked.Count == 0) return Say(EditResult.No("Tap a clip first, then Cut."));
+        if (!Remember(picked)) return Say(EditResult.No("Nothing to cut: the song those clips come from is missing."));
+
+        PushUndo(picked.Count == 1 ? "cut clip" : $"cut {picked.Count} clips");
+        SectionSelection.DeleteAll(picked);
+        _selected.Clear();
+        foreach (var track in picked.Select(p => p.Track).Distinct()) Session.Apply(track);
+        return After(new EditResult(true, $"Cut {ClipboardWords()}. The gap{(picked.Count == 1 ? " is" : "s are")} left as {(picked.Count == 1 ? "it is" : "they are")}. {PasteHint()}"));
+    }
+
+    /// <summary>
+    /// Paste: what was copied, at the playhead, on the track last touched. It overwrites what is
+    /// under it, as on the desktop. Clips copied off both tracks keep their rows, so they go onto
+    /// the top track. What lands becomes the selection, to carry or repeat. One undo step.
+    /// </summary>
+    public EditResult Paste()
+    {
+        if (Refused() is { } no) return no;
+        if (!HasClipboard) return Say(EditResult.No("Nothing has been copied yet. Tap a clip, then Copy or Cut."));
+        var tracks = Session.Project.Tracks;
+        if (ActiveTrack < 0 || ActiveTrack >= tracks.Count) return Say(EditResult.No("There is no track to paste onto."));
+        var onto = tracks[ActiveTrack];
+        double at = PlayheadSeconds;
+
+        if (_clipboardGroup is { } group)
+        {
+            if (SectionSelection.PasteProblem(tracks, onto, group, Session) is { } why) return Say(EditResult.No(why));
+            if (SectionSelection.MissingRows(tracks, onto, group) > 0)
+                return Say(EditResult.No($"Those clips came off both tracks, so they paste onto {tracks[0].Name}. Tap it, then Paste."));
+            PushUndo($"paste {group.Count} clips");
+            return AfterPlaced(SectionSelection.Paste(tracks, onto, group, at, Session));
+        }
+
+        var piece = _clipboard!;
+        if (piece.Clips.Any(c => Session.AudioFor(c) is null))
+            return Say(EditResult.No("The song that was copied is no longer in the project, so there is nothing to paste."));
+        PushUndo("paste clip");
+        return AfterPlaced(TimelineEditor.Paste(onto, piece, at, Session, _clipboardFrom));
+    }
+
+    /// <summary>
+    /// Repeat: a copy straight after itself, on the very frame it ends, so the two are a butt join
+    /// and a loop goes on being one — the desktop's Ctrl+D. Several selected repeat as a group. The
+    /// copy becomes the selection, so pressing again walks the loop along. One undo step a press.
+    /// </summary>
+    public EditResult RepeatSelection()
+    {
+        if (Refused() is { } no) return no;
+        var picked = SelectedPairs();
+        if (picked.Count == 0) return Say(EditResult.No("Tap a clip first, then Repeat."));
+        if (picked.Count >= 2)
+        {
+            PushUndo($"repeat {picked.Count} clips");
+            return AfterPlaced(SectionSelection.Repeat(Session.Project.Tracks, picked, Session));
+        }
+        var (track, clip) = picked[0];
+        PushUndo("repeat clip");
+        var result = TimelineEditor.Duplicate(track, clip, Session);
+        Session.Apply(track);
+        if (result.Changed && result.Clip is { } copy)
+        {
+            _selected.Clear();
+            _selected.Add(copy.Id);
+            ActiveTrack = Session.Project.Tracks.IndexOf(track);
+        }
+        return After(result);
+    }
+
+    /// <summary>Holds the clips as they lie. False when none of them can be copied (their song is missing).</summary>
+    private bool Remember(List<(TrackModel Track, ClipModel Clip)> picked)
+    {
+        if (picked.Count == 1)
+        {
+            var (track, clip) = picked[0];
+            if (TimelineEditor.LengthFramesOf(clip, Session) <= 0) return false;
+            _clipboard = Piece.Of(clip, Session);
+            _clipboardFrom = track.Clone();
+            _clipboardGroup = null;
+            return true;
+        }
+        var group = SectionSelection.Copy(Session.Project.Tracks, picked, Session);
+        if (group.Count == 0) return false;
+        _clipboard = null;
+        _clipboardFrom = null;
+        _clipboardGroup = new SectionGroup(group.Rows.Select(r => r with { From = r.From.Clone() }).ToList());
+        return true;
+    }
+
+    private string ClipboardWords()
+    {
+        if (_clipboardGroup is { } g)
+            return $"{g.Count} clips{(g.Rows.Count > 1 ? " on both tracks" : "")}, {TimelineEditor.SecondsOf(g.LengthFrames, Session):0.0}s end to end";
+        return _clipboard is { } p ? $"{TimelineEditor.SecondsOf(p.LengthFrames, Session):0.0}s" : "nothing";
+    }
+
+    private string PasteHint() => _clipboardGroup is { Rows.Count: > 1 }
+        ? "Put the playhead where they go, then Paste: they land on both tracks."
+        : "Tap a track, put the playhead where it goes, then Paste.";
+
+    /// <summary>After a paste or a repeat: every track something landed on is brought up to date, and what landed is selected.</summary>
+    private EditResult AfterPlaced(EditResult result)
+    {
+        if (!result.Changed) return Say(result);
+        var ids = result.Placed.Select(c => c.Id).ToHashSet();
+        if (ids.Count == 0 && result.Clip is not null) ids.Add(result.Clip.Id);
+        var tracks = Session.Project.Tracks;
+        foreach (var t in tracks.Where(t => t.Clips.Any(c => ids.Contains(c.Id))).ToList()) Session.Apply(t);
+        _selected.Clear();
+        foreach (var id in ids) _selected.Add(id);
+        if (result.Placed.Count > 0 && Find(result.Placed[0].Id) is { } first) ActiveTrack = tracks.IndexOf(first.Track);
+        return After(result);
     }
 
     /// <summary>
@@ -800,7 +1109,11 @@ public sealed class PhoneEditor : IDisposable
 /// </summary>
 public static class PhoneWords
 {
-    public static string Of(string message) => message
+    // A sentence about tempo, pitch or EQ, which the phone changes none of: "The track takes that
+    // song's tempo and pitch, so it plays as it did." and the like after a paste or a move.
+    private static readonly Regex TempoSentence = new(@"\s*[^.]*\btempo\b[^.]*\.", RegexOptions.CultureInvariant);
+
+    public static string Of(string message) => TempoSentence.Replace(message, "")
         .Replace(" The empty track took its tempo and pitch.", "")        // the phone changes neither
         .Replace(" Ctrl+click another S to hear that one too.", "")
         .Replace("click its M", "tap its M")

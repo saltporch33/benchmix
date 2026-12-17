@@ -222,7 +222,7 @@ internal sealed class TimelineView : View
         if (_gestures is { WantsTicks: true }) _gestures.Tick(now);
 
         double playhead = editor.PlayheadSeconds;
-        _view.Follow(playhead, editor.IsPlaying, holding: _gestures is { IsCarrying: true } or { IsTrimming: true });
+        _view.Follow(playhead, editor.IsPlaying, holding: _gestures is { IsHolding: true });
 
         DrawOverview(canvas, editor, playhead);
         DrawRuler(canvas);
@@ -333,12 +333,19 @@ internal sealed class TimelineView : View
         _fill.Color = track.Heard ? Ui.Lane : Ui.LaneSilent;
         canvas.DrawRect(0, (float)top, Width, (float)bottom, _fill);
 
+        // The track last touched — where Split cuts and Paste pastes — has a bar down its left edge.
+        if (index == editor.ActiveTrack)
+        {
+            _fill.Color = Ui.ButtonOn;
+            canvas.DrawRect(0, (float)top, Ui.Dp(context, 3), (float)bottom, _fill);
+        }
+
         double bodyTop = top + _layout.HeaderHeight;
         float mid = (float)((bodyTop + bottom) / 2), half = (float)((bottom - bodyTop) / 2) * 0.92f;
         float corner = Ui.Dp(context, 4);
         int rate = editor.Session.SampleRate;
-        bool holding = _gestures is { IsCarrying: true } or { IsTrimming: true };
-        bool oneSelected = editor.SelectedIds.Count == 1;
+        bool holding = _gestures is { IsHolding: true };
+        bool trimHandles = editor.SelectedIds.Count == 1 && !editor.LoopMode;
 
         foreach (var clip in editor.ClipsOn(index))
         {
@@ -371,7 +378,7 @@ internal sealed class TimelineView : View
             }
 
             // The selected clip's handles: a tab at each end, to take hold of and drag.
-            if (clip.Selected && oneSelected && !(_gestures is { IsCarrying: true }))
+            if (clip.Selected && trimHandles && !(_gestures is { IsCarrying: true }))
             {
                 float tabW = Ui.Dp(context, 8), tabH = Math.Min((float)(bottom - bodyTop) * 0.5f, Ui.Dp(context, 56));
                 _fill.Color = held ? Ui.Playhead : Ui.Selected;
@@ -380,6 +387,20 @@ internal sealed class TimelineView : View
                 _rect.Set((float)x1 - tabW, mid - tabH / 2, (float)x1, mid + tabH / 2);
                 canvas.DrawRoundRect(_rect, tabW / 2, tabW / 2, _fill);
             }
+        }
+
+        // With Loop on, the handles are at the two outer ends of the loop the selected clip is in,
+        // in the loop's own colour, with a line along the top of what the loop spans.
+        if (editor.LoopHandles() is { } ends && ends.TrackIndex == index && !(_gestures is { IsCarrying: true }))
+        {
+            float lx0 = (float)_view.XOf(ends.StartSeconds), lx1 = (float)_view.XOf(ends.EndSeconds);
+            float tabW = Ui.Dp(context, 10), tabH = Math.Min((float)(bottom - bodyTop) * 0.6f, Ui.Dp(context, 64));
+            _fill.Color = Ui.Loop;
+            canvas.DrawRect(lx0, (float)bodyTop, lx1, (float)bodyTop + Ui.Dp(context, 3), _fill);
+            _rect.Set(lx0, mid - tabH / 2, lx0 + tabW, mid + tabH / 2);
+            canvas.DrawRoundRect(_rect, tabW / 2, tabW / 2, _fill);
+            _rect.Set(lx1 - tabW, mid - tabH / 2, lx1, mid + tabH / 2);
+            canvas.DrawRoundRect(_rect, tabW / 2, tabW / 2, _fill);
         }
 
         DrawHeader(canvas, track, index, (float)top);

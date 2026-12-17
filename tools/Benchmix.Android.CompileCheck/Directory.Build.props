@@ -1,0 +1,11 @@
+<Project>
+  <!-- This check's own settings: the root Directory.Build.props is the desktop's, and the
+       Android project's is the phone build's. Neither applies here. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(LOCALAPPDATA)\Benchmix.build\android-compile-check\</ArtifactsPath>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

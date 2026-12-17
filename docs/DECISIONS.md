@@ -599,6 +599,12 @@ clicking in windows."*
 | --- | --- |
 | **A blue tile in the app's accent colour with a waveform on it**, white then ramp-yellow, drawn by `scripts/make-icon.py` at every size from 16 to 256 px and embedded in the exe. | His desktop shortcut already takes its icon from the exe, so nothing on his desktop needs changing. A waveform says "audio"; two colours say "two songs". |
 
+**A new icon, 2026-12-17.** His words: *"please create an easily identifiable icon for the app"*.
+
+| Decision | Why |
+| --- | --- |
+| **A letter B on the app's dark background**: the stem is the playhead's orange, the two bowls are two tracks in the accent blue and a teal, each with a waveform cut into it from 64 px up. Drawn by `scripts/make-icon.py`, which also writes the phone's adaptive icon (with a one-colour layer for themed icons) when `src/Benchmix.Android` is there. | A waveform on a blue tile is what every audio app has. A letter is what tells one app from another at 16 px; the colours are the app's own. Picked from three drawn for him (the B, two overlapping records, two clips on a timeline) under his rule that an icon is chosen for him and shown afterward. |
+
 **Following the sound output.** His words: *"when i start the app using one audio output (bluetooth
 headphones) and then disconnect my headphones, i need to restart the app in order for the sound to
 come out of the new output"*, and, asked, *"please do it."*

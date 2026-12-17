@@ -18,7 +18,7 @@ that this is allowed.
 
 ## An update
 
-Same file name with a newer date in it, same steps from 1. It installs over the old one and the
+The same name with a newer version number in it (1.1.0 beta and on; the first ones had a date), same steps from 1. It installs over the old one and the
 projects on the phone are kept. If the phone ever says the update *conflicts with an existing
 package*, stop and say so: it means the file was not signed with the same key, and installing it
 would mean removing the app and its projects first.

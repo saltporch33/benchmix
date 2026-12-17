@@ -15,6 +15,11 @@
     where track 1 does), an MP3 export decoded on the PC and measured against the WAV of the same
     mix, and how long a four-minute MP3 takes to open, and to open again.
 
+    Milestone 3 (2026-12-17) adds: Repeat, a loop pulled out by its handle with Loop on, Copy and
+    Paste onto the other track at the playhead, Select with two clips on two tracks, Cut, Paste
+    refused on the lower track and taken on the top one with the rows kept, and the two carried
+    together with one hold.
+
     Not driven here, because Android's input tool has one finger: the two-finger zoom. That is
     covered by the gesture tests on the PC and by a hand on the real phone.
 
@@ -85,7 +90,7 @@ function Tap-Text([string[]]$texts, [int]$tries = 12) {
 function Trace {
     $line = A logcat -d -s 'BenchmixCheck:V' | Select-String ' trace view=' | Select-Object -Last 1
     if (-not $line) { return $null }
-    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] status=(.*)$')
+    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] active=(\d+) modes=([a-z,\-]*) status=(.*)$')
     if (-not $m.Success) { return $null }
     $g = $m.Groups
     $clips = @()
@@ -113,7 +118,8 @@ function Trace {
         Pps = [double]::Parse($g[12].Value, $Inv); Scroll = [double]::Parse($g[13].Value, $Inv)
         OvLen = [double]::Parse($g[14].Value, $Inv); OvPad = [double]::Parse($g[15].Value, $Inv)
         Playhead = [double]::Parse($g[16].Value, $Inv); Playing = $g[17].Value -eq 'True'; Dirty = $g[18].Value -eq 'True'
-        Undo = $g[19].Value; Tracks = $tracks; Clips = $clips; Status = $g[22].Value
+        Undo = $g[19].Value; Tracks = $tracks; Clips = $clips; Active = [int]$g[22].Value
+        Modes = @($g[23].Value -split ',' | Where-Object { $_ -and $_ -ne '-' }); Status = $g[24].Value
     }
 }
 function Wait-For([scriptblock]$condition, [double]$seconds = 10) {
@@ -583,7 +589,112 @@ TapButton $t 0 'S'
 $t = Wait-For { param($x) -not $x.Tracks[0].Soloed } 6
 Check 'S on track 1 silences track 2, and S again ends the solo' ($soloed -and $t.Tracks[0].Heard -and $t.Tracks[1].Heard) ("after the second S: $(($t.Tracks | ForEach-Object { "$($_.Index + 1):$(if ($_.Heard) { 'heard' } else { 'silent' })" }) -join ' ')")
 
-# ---- 17. a four-minute MP3 opens, and opens again from the project list ----
+# ================================================================== milestone 3 (2026-12-17)
+# Where things stand here: the song's track holds one clip from about 4 s to 9 s; track 2 holds one
+# from 0 s to about 3 s (carried down in 11, trimmed in 12). Snap is on, nothing is muted or soloed.
+
+function Near([double]$a, [double]$b, [double]$frames = 1) { [Math]::Abs($a - $b) -le ($frames / $Rate + 0.000006) }
+
+# ---- 17. Repeat: a copy straight after the clip, on its very end, crossfaded ----
+Tap-Text @('Fit') | Out-Null
+$t = Wait-For { param($x) $x.Lanes.Count -eq 2 } 6
+$a2 = (OnTrack $t 1)[0]
+Sh "input tap $(X $t (($a2.Start + $a2.End) / 2)) $(LaneY $t 1)" | Out-Null
+$t = Wait-For { param($x) (OnTrack $x 1)[0].Selected } 6
+Tap-Text @('Repeat') | Out-Null
+$t = Wait-For { param($x) (OnTrack $x 1).Count -eq 2 } 6
+$r2 = @(OnTrack $t 1)
+Check 'Repeat puts a copy straight after the clip, on its very end, crossfaded' ($r2.Count -eq 2 -and $r2[1].StartText -eq $a2.EndText -and $r2[1].Crossfaded -and $r2[1].Selected -and $t.Undo -eq 'repeat clip') ("track 2: $(Describe $t); undo: $($t.Undo)")
+$e2 = $a2.End - $a2.Start
+Shot '7-repeated'
+
+# ---- 18. Loop on: the loop's end handle pulled out to 2.6 lengths makes three plays, whole ----
+Tap-Text @('Loop') | Out-Null
+$t = Wait-For { param($x) $x.Modes -contains 'loop' } 6
+$fromX = (X $t (2 * $e2 + $a2.Start)) - 4
+$toX = X $t ($a2.Start + 2.6 * $e2)
+$y1 = LaneY $t 1
+Sh "input swipe $fromX $y1 $toX $y1 900" | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'loop clip' -and (OnTrack $x 1).Count -eq 3 } 8
+$l2 = @(OnTrack $t 1)
+$whole = $l2.Count -eq 3 -and $l2[1].StartText -eq $l2[0].EndText -and $l2[2].StartText -eq $l2[1].EndText -and $l2[1].Crossfaded -and $l2[2].Crossfaded -and (Near ($l2[2].End - $l2[2].Start) $e2 2)
+Check 'With Loop on, a clip end pulled out repeats it in whole repeats, butt to butt' ($whole -and $t.Status -match '^Looped 3') ("track 2: $(Describe $t); status: $($t.Status)")
+Tap-Text @('Loop') | Out-Null
+$t = Wait-For { param($x) -not ($x.Modes -contains 'loop') } 6
+Shot '8-looped'
+
+# ---- 19. Copy on the song's track, Paste onto track 2 at the playhead ----
+$c1 = (OnTrack $t 0)[0]
+Sh "input tap $(X $t (($c1.Start + $c1.End) / 2)) $(LaneY $t 0)" | Out-Null
+$t = Wait-For { param($x) (OnTrack $x 0)[0].Selected } 6
+Tap-Text @('Copy') | Out-Null
+$t = Wait-For { param($x) $x.Modes -contains 'clipboard' } 6
+$copied = $t.Status -match '^Copied ' -and $t.Undo -eq 'loop clip'
+$beforePaste = Describe $t
+Sh "input tap $(X $t 0.5) $(RulerY $t)" | Out-Null
+$t = Wait-For { param($x) [Math]::Abs($x.Playhead - 0.5) -lt 0.05 } 6
+$p = $t.Playhead
+Sh "input tap $(X $t 0.2) $(LaneY $t 1)" | Out-Null              # track 2: where it goes
+$t = Wait-For { param($x) $x.Active -eq 1 } 6
+Tap-Text @('Paste') | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'paste clip' } 6
+$new = @(OnTrack $t 1 | Where-Object { $_.Selected })
+$pasted = $new.Count -eq 1 -and (Near $new[0].Start $p) -and (Near ($new[0].End - $new[0].Start) ($c1.End - $c1.Start)) -and @(OnTrack $t 0).Count -eq 1
+Check 'Copy, then Paste on track 2 lands the clip on the playhead, the same length' ($copied -and $pasted -and $t.Status -notmatch 'tempo|section') ("playhead {0:0.00000}s; track 2: $(Describe $t); status: $($t.Status)" -f $p)
+Tap-Text @('Undo') | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'loop clip' } 6
+Check 'Undo takes the paste back' ((Describe $t) -replace '\*', '' -eq ($beforePaste -replace '\*', '')) ("clips: $(Describe $t)")
+
+# ---- 20. Select: a clip on each track; Cut takes both; Paste refused on track 2, taken on the top ----
+Tap-Text @('Select several') | Out-Null
+$t = Wait-For { param($x) $x.Modes -contains 'select' } 6
+$c1 = (OnTrack $t 0)[0]
+$f2 = (OnTrack $t 1)[0]
+Sh "input tap $(X $t (($c1.Start + $c1.End) / 2)) $(LaneY $t 0)" | Out-Null
+Start-Sleep -Milliseconds 500
+Sh "input tap $(X $t (($f2.Start + $f2.End) / 2)) $(LaneY $t 1)" | Out-Null
+$t = Wait-For { param($x) @($x.Clips | Where-Object { $_.Selected }).Count -eq 2 } 6
+$two = @($t.Clips | Where-Object { $_.Selected }).Count -eq 2 -and (OnTrack $t 0)[0].Selected -and (OnTrack $t 1)[0].Selected
+Check 'With Select on, a tap on a clip on each track selects both' ($two -and $t.Status -eq '2 clips selected.') ("clips: $(Describe $t); status: $($t.Status)")
+Tap-Text @('Cut') | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'cut 2 clips' } 6
+Check 'Cut takes both and leaves the gaps' (@(OnTrack $t 0).Count -eq 0 -and @(OnTrack $t 1).Count -eq 2 -and (OnTrack $t 1)[0].StartText -eq $f2.EndText -and $t.Status -match '^Cut 2 clips on both tracks') ("clips: $(Describe $t); status: $($t.Status)")
+Tap-Text @('Paste') | Out-Null                                    # track 2 was touched last
+$t = Wait-For { param($x) $x.Status -match '^Those clips came off both tracks' } 6
+Check 'Clips off both tracks are refused on track 2, with the reason' ($t.Status -match 'so they paste onto ' -and $t.Undo -eq 'cut 2 clips') ("status: $($t.Status)")
+Sh "input tap $(X $t 1.0) $(LaneY $t 0)" | Out-Null              # the song's track, empty now
+$t = Wait-For { param($x) $x.Active -eq 0 } 6
+Sh "input tap $(X $t 1.0) $(RulerY $t)" | Out-Null
+$t = Wait-For { param($x) [Math]::Abs($x.Playhead - 1.0) -lt 0.05 } 6
+$p = $t.Playhead
+Tap-Text @('Paste') | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'paste 2 clips' } 6
+$top = @(OnTrack $t 0 | Where-Object { $_.Selected })
+$low = @(OnTrack $t 1 | Where-Object { $_.Selected })
+$rows = $top.Count -eq 1 -and $low.Count -eq 1 -and (Near $low[0].Start $p) -and (Near ($top[0].Start - $low[0].Start) ($c1.Start - $f2.Start) 2)
+Check 'On the top track the two paste with their rows and their distance kept' $rows ("playhead {0:0.00000}s; clips: $(Describe $t)" -f $p)
+Shot '9-pasted-two'
+
+# ---- 21. one hold carries both selected clips, by the same amount (Snap off, so it lands where let go) ----
+Tap-Text @('Snap') | Out-Null
+$t = Wait-For { param($x) -not ($x.Modes -contains 'snap') } 6
+$top0 = @(OnTrack $t 0 | Where-Object { $_.Selected })[0]
+$low0 = @(OnTrack $t 1 | Where-Object { $_.Selected })[0]
+$grab = X $t (($low0.Start + [Math]::Min($low0.End, $low0.Start + 1.0)) / 2)
+$drop = $grab + [int](0.8 * $t.Pps)
+$y1 = LaneY $t 1
+Sh "input motionevent DOWN $grab $y1; sleep 0.9; input motionevent MOVE $([int](($grab + $drop) / 2)) $y1; input motionevent MOVE $drop $y1; sleep 0.4; input motionevent UP $drop $y1" | Out-Null
+$t = Wait-For { param($x) $x.Undo -eq 'move 2 clips' -and -not $x.Dirty } 8
+$top1 = @(OnTrack $t 0 | Where-Object { $_.Selected })
+$low1 = @(OnTrack $t 1 | Where-Object { $_.Selected })
+$together = $top1.Count -eq 1 -and $low1.Count -eq 1 -and ($low1[0].Start - $low0.Start) -gt 0.5 -and (Near ($top1[0].Start - $top0.Start) ($low1[0].Start - $low0.Start) 1)
+Check 'One hold carries both selected clips, each by the same amount' ($together -and $t.Status -match '^2 clips moved') ("moved {0:0.00000}s and {1:0.00000}s; status: $($t.Status)" -f $(if ($top1) { $top1[0].Start - $top0.Start } else { 0 }), $(if ($low1) { $low1[0].Start - $low0.Start } else { 0 }))
+Tap-Text @('Snap') | Out-Null
+Tap-Text @('Select several') | Out-Null
+$t = Wait-For { param($x) ($x.Modes -contains 'snap') -and -not ($x.Modes -contains 'select') } 6
+Shot '10-carried-two'
+
+# ---- 22. a four-minute MP3 opens, and opens again from the project list ----
 $long = Join-Path $work 'long-song.mp3'
 if (-not (Test-Path $long)) {
     Add-Type -TypeDefinition @'

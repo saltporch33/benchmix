@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A waveform cut in two, with the crossfade's X at the join. Drawn inside the middle 66 of 108,
-     which is what every launcher's mask leaves visible. -->
+<!-- Drawn by scripts/make-icon.py: do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
         android:width="108dp" android:height="108dp"
         android:viewportWidth="108" android:viewportHeight="108">
-  <!-- left clip -->
-  <path android:fillColor="#3E7BFA" android:pathData="M27,48h4v12h-4z M33,42h4v24h-4z M39,36h4v36h-4z M45,44h4v20h-4z" />
-  <!-- right clip -->
-  <path android:fillColor="#3E7BFA" android:pathData="M59,40h4v28h-4z M65,34h4v40h-4z M71,43h4v22h-4z M77,49h4v10h-4z" />
-  <!-- the X at the join -->
-  <path android:strokeColor="#F5C518" android:strokeWidth="2.6" android:strokeLineCap="round"
-        android:pathData="M50.5,45 L57.5,63 M57.5,45 L50.5,63" />
+  <!-- the B: its stem is the playhead, its bowls two tracks -->
+  <path android:fillColor="#FF6B3D" android:pathData="M37.76,28.24 H37.76 A3.64,3.64 0 0 1 41.4,31.88 V76.12 A3.64,3.64 0 0 1 37.76,79.76 H37.76 A3.64,3.64 0 0 1 34.12,76.12 V31.88 A3.64,3.64 0 0 1 37.76,28.24 Z" />
+  <path android:fillColor="#4C8DFF" android:pathData="M45.88,28.24 H57.22 A12.18,12.18 0 0 1 57.22,52.6 H45.88 A1.68,1.68 0 0 1 44.2,50.92 V29.92 A1.68,1.68 0 0 1 45.88,28.24 Z" />
+  <path android:fillColor="#1FD1A6" android:pathData="M45.88,55.4 H61.7 A12.18,12.18 0 0 1 61.7,79.76 H45.88 A1.68,1.68 0 0 1 44.2,78.08 V57.08 A1.68,1.68 0 0 1 45.88,55.4 Z" />
+  <!-- a waveform cut into each bowl -->
+  <path android:fillColor="#14171C" android:pathData="M48.68,36.04 H48.68 A0.56,0.56 0 0 1 49.24,36.6 V44.24 A0.56,0.56 0 0 1 48.68,44.8 H48.68 A0.56,0.56 0 0 1 48.12,44.24 V36.6 A0.56,0.56 0 0 1 48.68,36.04 Z M51.76,32.87 H51.76 A0.56,0.56 0 0 1 52.32,33.43 V47.41 A0.56,0.56 0 0 1 51.76,47.97 H51.76 A0.56,0.56 0 0 1 51.2,47.41 V33.43 A0.56,0.56 0 0 1 51.76,32.87 Z M54.84,34.82 H54.84 A0.56,0.56 0 0 1 55.4,35.38 V45.46 A0.56,0.56 0 0 1 54.84,46.02 H54.84 A0.56,0.56 0 0 1 54.28,45.46 V35.38 A0.56,0.56 0 0 1 54.84,34.82 Z M57.92,31.65 H57.92 A0.56,0.56 0 0 1 58.48,32.21 V48.63 A0.56,0.56 0 0 1 57.92,49.19 H57.92 A0.56,0.56 0 0 1 57.36,48.63 V32.21 A0.56,0.56 0 0 1 57.92,31.65 Z M61,35.55 H61 A0.56,0.56 0 0 1 61.56,36.11 V44.73 A0.56,0.56 0 0 1 61,45.29 H61 A0.56,0.56 0 0 1 60.44,44.73 V36.11 A0.56,0.56 0 0 1 61,35.55 Z M48.68,63.2 H48.68 A0.56,0.56 0 0 1 49.24,63.76 V71.4 A0.56,0.56 0 0 1 48.68,71.96 H48.68 A0.56,0.56 0 0 1 48.12,71.4 V63.76 A0.56,0.56 0 0 1 48.68,63.2 Z M51.76,60.03 H51.76 A0.56,0.56 0 0 1 52.32,60.59 V74.57 A0.56,0.56 0 0 1 51.76,75.13 H51.76 A0.56,0.56 0 0 1 51.2,74.57 V60.59 A0.56,0.56 0 0 1 51.76,60.03 Z M54.84,61.98 H54.84 A0.56,0.56 0 0 1 55.4,62.54 V72.62 A0.56,0.56 0 0 1 54.84,73.18 H54.84 A0.56,0.56 0 0 1 54.28,72.62 V62.54 A0.56,0.56 0 0 1 54.84,61.98 Z M57.92,58.81 H57.92 A0.56,0.56 0 0 1 58.48,59.37 V75.79 A0.56,0.56 0 0 1 57.92,76.35 H57.92 A0.56,0.56 0 0 1 57.36,75.79 V59.37 A0.56,0.56 0 0 1 57.92,58.81 Z M61,62.71 H61 A0.56,0.56 0 0 1 61.56,63.27 V71.89 A0.56,0.56 0 0 1 61,72.45 H61 A0.56,0.56 0 0 1 60.44,71.89 V63.27 A0.56,0.56 0 0 1 61,62.71 Z" />
 </vector>
