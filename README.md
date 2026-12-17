@@ -2,6 +2,13 @@
 
 A purpose-built DAW for creating simple music mixes and mashups and mixing down to mp3 or wav. Standard functions like BPM and Key stretching (including bpm warping). Standard three-band EQ. Ramp mode for programmed temp changes. And here's where one would normally say "...and so much more!" However, that would defeat the point of this app. I vibe coded this to use in lieu of Ableton or Audacity, because I only need a handful of tools for my purposes and don't need the clutter and bloat. There certainly _are_ more features and functions, but it's a curated set! __
 
+## How to install
+
+- **PC (Windows 10 or 11):** download the `.exe` from the [latest release](https://github.com/saltporch33/benchmix/releases/latest) and double-click it. That one file is the whole app; nothing else gets installed.
+- **Phone (Android 13 or later), beta:** on the phone, open the [Releases page](https://github.com/saltporch33/benchmix/releases), download the newest `.apk`, and tap it.
+
+Each release has step-by-step install notes, including what to do when Windows or the phone warns about an app that isn't from a store.
+
 
 
 ---
