@@ -90,7 +90,7 @@ jobs:
           set +e
           {
             dotnet workload install android &&
-            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null &&
+            (yes 2> /dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null &&
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' > /dev/null &&
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           } > setup.log 2>&1
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      # 0 failed, and 0 skipped but for the seven that need his own songs (EndToEndTests, StemTests):
+      # 0 failed, and 0 skipped but for the seven that need his own songs (EndToEndTests, StemTests, StemSplitTests):
       # those are not on GitHub and never will be. They still run on the PC.
       - name: dotnet test (0 failed; skipped only what needs his songs)
         shell: bash
@@ -140,10 +140,10 @@ jobs:
           dotnet test --logger 'console;verbosity=normal' 2>&1 | tee test.log
           code=${PIPESTATUS[0]}
           skipped=$(grep -Eo 'Skipped: +[0-9]+' test.log | awk '{ s += $2 } END { print s + 0 }')
-          allowed=$(grep -E '^\s*Skipped Benchmix\.Tests\.(EndToEndTests|StemTests)\.' test.log | sort -u | wc -l)
+          allowed=$(grep -E '^\s*Skipped Benchmix\.Tests\.(EndToEndTests|StemTests|StemSplitTests)\.' test.log | sort -u | wc -l)
           if [ "$code" = 0 ] && [ "${skipped:-0}" -gt "$allowed" ]; then
             echo "FAIL  $skipped tests were skipped; only the $allowed that need his songs may be" >> test.log
-            grep -E '^\s*Skipped ' test.log | grep -Ev 'Benchmix\.Tests\.(EndToEndTests|StemTests)\.' | head -n 5 | sed 's/^\s*/FAIL  /' >> test.log
+            grep -E '^\s*Skipped ' test.log | grep -Ev 'Benchmix\.Tests\.(EndToEndTests|StemTests|StemSplitTests)\.' | head -n 5 | sed 's/^\s*/FAIL  /' >> test.log
             code=1
           fi
           echo "skipped $skipped, of which $allowed need his songs" >> test.log

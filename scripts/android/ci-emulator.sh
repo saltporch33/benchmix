@@ -14,7 +14,11 @@ image='system-images;android-36;google_apis;x86_64'
 sdk="${ANDROID_HOME:?}"
 bin="$sdk/cmdline-tools/latest/bin"
 
-yes | "$bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+# The AVDs' folder is named, so avdmanager and the emulator cannot disagree about it (on GitHub's
+# machines avdmanager otherwise follows XDG_CONFIG_HOME).
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+(yes 2> /dev/null || true) | "$bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 "$bin/sdkmanager" --install emulator platform-tools "$image" > /dev/null
 
 if [ "$kind" = tablet ]; then
@@ -25,7 +29,8 @@ else
     hw=('hw.lcd.width = 1080' 'hw.lcd.height = 2340' 'hw.lcd.density = 420' 'hw.ramSize = 2048')
 fi
 echo no | "$bin/avdmanager" create avd -n "$name" -k "$image" --force > /dev/null
-config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$name.avd/config.ini"
+config="$ANDROID_AVD_HOME/$name.avd/config.ini"
+[ -f "$config" ] || { echo "avdmanager did not make $name in $ANDROID_AVD_HOME"; ls -la "$ANDROID_AVD_HOME" "$HOME/.config/.android/avd" 2>&1 | head; exit 1; }
 grep -Ev '^(hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.audioInput|hw\.audioOutput|hw\.keyboard|disk\.dataPartition\.size|showDeviceFrame|hw\.initialOrientation)\s*=' "$config" > "$config.new" || true
 printf '%s\n' "${hw[@]}" 'hw.audioInput = no' 'hw.audioOutput = no' 'hw.keyboard = yes' 'disk.dataPartition.size = 4G' 'showDeviceFrame = no' >> "$config.new"
 mv "$config.new" "$config"
