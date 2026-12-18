@@ -109,6 +109,20 @@ function Pick-Song([string]$name) {
     }
     return $false
 }
+# What the device's sound output has played, in seconds per output, and the device's clock when it
+# was read: each output's own count of frames written, from the sound system's dump.
+function Sound-Clock {
+    $lines = @(Sh 'date +%s%N; dumpsys media.audio_flinger')
+    if ($lines.Count -lt 2 -or "$($lines[0])".Trim() -notmatch '^\d+$') { return $null }
+    $played = @{}; $thread = $null; $rate = 0
+    foreach ($l in $lines) {
+        if ($l -match '^\s*Output thread (0x[0-9a-fA-F]+)') { $thread = $Matches[1]; $rate = 0 }
+        elseif ($thread -and $l -match '^\s*Sample rate: (\d+) Hz') { $rate = [int]$Matches[1] }
+        elseif ($thread -and $rate -gt 0 -and $l -match '^\s*Frames written: (\d+)') { $played[$thread] = [double]$Matches[1] / $rate }
+    }
+    if ($played.Count -eq 0) { return $null }
+    [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played }
+}
 # Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
 function Announce([string]$path) {
     Sh "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://$($path -replace ' ', '%20')'" | Out-Null
@@ -418,13 +432,27 @@ Wait-For { param($x) [Math]::Abs($x.Playhead - $from) -lt 0.001 } 6 | Out-Null
 $playAt = Centre (Find (Screen) 'Play')
 Sh "input tap $($playAt[0]) $($playAt[1])" | Out-Null
 $a = Wait-For { param($x) $x.Playing -and $x.Playhead -gt $from + 0.3 } 8
-# Four seconds, not under two: on GitHub's shared machines (2026-12-18) one run of under two seconds
-# read 0.86x and the next passed, the self-check's longer measurement passing both times. The same
-# bounds over a longer stretch: the drawn playhead and the log's clock each wobble by a frame or two.
+# Against the device's own sound as well as its clock. The playhead is drawn where the sound is, so
+# it can only keep time with the device's output. On GitHub's 4-core machines the hidden devices ran
+# 0.86x to 0.89x of real time while its timeline was drawn in software (2026-12-18; the self-check's
+# stopwatch measurement 1.0x on the same device). Read off the output's own count of frames played,
+# a slow device shows as a slow sound clock, and a fault in the app as a playhead that leaves it.
+$c1 = Sound-Clock
 Start-Sleep -Milliseconds 4000
 $b = Trace
+$c2 = Sound-Clock
 $speed = if ($a -and $b -and $b.At -gt $a.At) { ($b.Playhead - $a.Playhead) / ($b.At - $a.At).TotalSeconds } else { 0 }
-Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s" -f $speed, $(if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }))
+$sound = 0
+if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
+    foreach ($k in $c2.Played.Keys) { if ($c1.Played.ContainsKey($k)) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) } }
+}
+$window = if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }
+if ($sound -gt 0.5) {
+    $pace = $speed / $sound
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace" -f $speed, $window, $sound, $pace)
+} else {
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s (the device's sound clock could not be read)" -f $speed, $window)
+}
 Sh "input tap $($playAt[0]) $($playAt[1])" | Out-Null
 $p = Wait-For { param($x) -not $x.Playing } 6
 Start-Sleep -Milliseconds 1200
