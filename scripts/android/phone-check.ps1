@@ -418,7 +418,10 @@ Wait-For { param($x) [Math]::Abs($x.Playhead - $from) -lt 0.001 } 6 | Out-Null
 $playAt = Centre (Find (Screen) 'Play')
 Sh "input tap $($playAt[0]) $($playAt[1])" | Out-Null
 $a = Wait-For { param($x) $x.Playing -and $x.Playhead -gt $from + 0.3 } 8
-Start-Sleep -Milliseconds 1600
+# Four seconds, not under two: on GitHub's shared machines (2026-12-18) one run of under two seconds
+# read 0.86x and the next passed, the self-check's longer measurement passing both times. The same
+# bounds over a longer stretch: the drawn playhead and the log's clock each wobble by a frame or two.
+Start-Sleep -Milliseconds 4000
 $b = Trace
 $speed = if ($a -and $b -and $b.At -gt $a.At) { ($b.Playhead - $a.Playhead) / ($b.At - $a.At).TotalSeconds } else { 0 }
 Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s" -f $speed, $(if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }))
