@@ -828,5 +828,6 @@ if ($crash) { Check 'The app never crashed' $false 'a crash is in the log' }
 Write-Host ''
 $failed = @($script:Results | Where-Object { -not $_.Ok }).Count
 if ($failed -gt 0) { Write-Host "PHONE CHECK: $failed of $($script:Results.Count) failed. Screens: $ShotDir"; exit 1 }
-Write-Host "PHONE CHECK: all $($script:Results.Count) passed on the hidden test phone, through real touches. Screens: $ShotDir"
+$device = "$(Sh 'wm size')".Trim() -replace '^Physical size:\s*', ''
+Write-Host "PHONE CHECK: all $($script:Results.Count) passed on the hidden test device ($device, rotation $Rotation), through real touches. Screens: $ShotDir"
 exit 0
