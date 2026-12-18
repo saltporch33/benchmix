@@ -31,7 +31,11 @@ fi
 echo no | "$bin/avdmanager" create avd -n "$name" -k "$image" --force > /dev/null
 config="$ANDROID_AVD_HOME/$name.avd/config.ini"
 [ -f "$config" ] || { echo "avdmanager did not make $name in $ANDROID_AVD_HOME"; ls -la "$ANDROID_AVD_HOME" "$HOME/.config/.android/avd" 2>&1 | head; exit 1; }
-grep -Ev '^(hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.audioInput|hw\.audioOutput|hw\.keyboard|disk\.dataPartition\.size|showDeviceFrame|hw\.initialOrientation)\s*=' "$config" > "$config.new" || true
+grep -Ev '^(hw\.lcd\.(width|height|density|vsync)|hw\.cpu\.ncore|hw\.ramSize|hw\.audioInput|hw\.audioOutput|hw\.keyboard|disk\.dataPartition\.size|showDeviceFrame|hw\.initialOrientation)\s*=' "$config" > "$config.new" || true
+# Four cores for the device and its screen drawn 30 times a second, not 60: on GitHub's 4-core
+# machines the app's playhead fell behind the device's own sound (0.86x to 0.90x of its pace,
+# 2026-12-18) while the playing timeline was being drawn, all of it in software.
+hw+=('hw.cpu.ncore = 4' 'hw.lcd.vsync = 30')
 printf '%s\n' "${hw[@]}" 'hw.audioInput = no' 'hw.audioOutput = no' 'hw.keyboard = yes' 'disk.dataPartition.size = 4G' 'showDeviceFrame = no' >> "$config.new"
 mv "$config.new" "$config"
 

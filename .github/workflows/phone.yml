@@ -223,6 +223,7 @@ jobs:
           top="$("$adb" -s $s shell dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity' | tr -s ' ')"
           echo "::notice title=On screen::${words:-nothing could be read}"
           echo "::notice title=In front::${top:-unknown}"
+          echo "::notice title=Storage::$("$adb" -s $s shell df -h /data 2>/dev/null | tail -n 1 | tr -s ' ')"
           "$adb" -s $s logcat -d -s BenchmixCheck:V AndroidRuntime:E 2>/dev/null | grep -v ' trace view=' | tail -n 4 | while IFS= read -r l; do echo "::notice title=App log::${l//%/%25}"; done
 
       - uses: actions/upload-artifact@v4

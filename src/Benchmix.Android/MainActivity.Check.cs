@@ -12,7 +12,11 @@ namespace Benchmix.Phone;
 // It makes no sound: the one check that plays does so with the master at zero.
 public partial class MainActivity
 {
-    private bool _checking;
+    // One self-check at a time in the whole app, not per screen: if Android makes the screen again
+    // while one runs, the new screen must not start a second in the same folder, which the first then
+    // deletes under it (2026-12-18, on the hidden tablet on GitHub's machines: two exports' files
+    // "not found" mid-check).
+    private static bool _checking;
 
     private async void RunSelfCheck()
     {
