@@ -328,7 +328,9 @@ ways up. What GitHub's 4-core machines changed:
 - **The picker is given time to list a just-pushed song** (`Pick-Song` in `phone-check.ps1`): on a
   device booted a minute before, Downloads did not show it at first. **The Save box is always sent
   to Downloads** (`Save-In-Downloads`): on a fresh tablet it opened on Recent, where Save does nothing,
-  with "Downloads" already on screen in the list of places beside it.
+  with "Downloads" already on screen in the list of places beside it. Save is tapped only once it
+  is not greyed, again until the box goes, and a box that stays is closed with Back: one Save tapped
+  while Downloads was still loading left the box over the app, and 20 of 36 checks failed behind it.
 - **One self-check at a time, app-wide** (`MainActivity.Check.cs`): one tablet run had two exports'
   files go missing mid-check, as if a second self-check had cleared the folder under the first.
 
