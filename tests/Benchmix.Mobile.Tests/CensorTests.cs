@@ -146,6 +146,75 @@ public class CensorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reversed_word_from_the_songs_start_trimmed_outwards_and_put_back_keeps_its_words_on_their_frames()
+    {
+        // A reversed file's handles are the other way round: the room left of a reversed word is
+        // the song AFTER it. Taken place for place, a trim out into it reaches before the song's
+        // first frame when the word was at 0:00. There is no song there.
+        using var e = await _s.EditorAsync(name: "start");
+        e.LimiterEnabled = false;
+        e.SnapEnabled = false;
+        e.SeekTo(0.4); e.SplitAtPlayhead();
+        e.Tap(0, 0.2);
+        Assert.True((await e.CensorSelectionAsync(CensorKind.Reverse)).Changed, e.Status);
+
+        Assert.True(e.BeginMove(e.ClipsOn(0)[0].Id));
+        e.DragMoveTo(1, 2.0, 100, 0);
+        e.EndMove();
+        var moved = Assert.Single(e.ClipsOn(1));
+        Assert.Equal(Scratch.Frame(2.0), Scratch.Frame(moved.StartSeconds));
+
+        Assert.True(e.BeginTrim(moved.Id, start: true));
+        e.DragTrimTo(1.75, 100, 0);
+        e.EndTrim();
+        Assert.Equal(Scratch.Frame(1.75), Scratch.Frame(Assert.Single(e.ClipsOn(1)).StartSeconds));
+
+        var back = await e.CensorSelectionAsync(CensorKind.None);
+        Assert.True(back.Changed, e.Status);
+        var word = Assert.Single(e.ClipsOn(1));
+        Assert.Equal(CensorKind.None, word.Censor);
+        Assert.True(word.SourceStartFrame == 0,
+            $"the clip reads the song from frame {word.SourceStartFrame}: a clip put back read from before the song began, so its words came early and its end was cut short.");
+        Assert.Equal(Scratch.Frame(2.0), Scratch.Frame(word.StartSeconds));
+        Assert.Equal(Scratch.Frame(2.4), Scratch.Frame(word.EndSeconds));
+
+        e.ToggleSolo(1);
+        var left = await ExportAsync(e, "start.wav");
+        long at = Scratch.Frame(2.0), wrong = 0, firstWrong = -1;
+        for (long f = at + Declick; f < Scratch.Frame(2.4) - Declick; f++)
+            if (left[f] != Song(f - at)) { wrong++; if (firstWrong < 0) firstWrong = f; }
+        Assert.True(wrong == 0,
+            $"{wrong} frames of the word put back are not the song's own from 0:00, the first at {firstWrong}: the words landed off the frames they were on before they were reversed.");
+    }
+
+    [Fact]
+    public async Task A_reversed_word_at_the_songs_end_trimmed_outwards_can_still_be_put_back()
+    {
+        using var e = await _s.EditorAsync(name: "end");
+        e.LimiterEnabled = false;
+        e.SnapEnabled = false;
+        e.SeekTo(2.5); e.SplitAtPlayhead();
+        e.Tap(0, 2.75);
+        Assert.True((await e.CensorSelectionAsync(CensorKind.Reverse)).Changed, e.Status);
+
+        var reversed = e.ClipsOn(0)[1];
+        Assert.True(e.BeginTrim(reversed.Id, start: false));
+        e.DragTrimTo(3.25, 100, 0);
+        e.EndTrim();
+        Assert.True(e.ClipsOn(0)[1].EndSeconds > 3.1, "the reversed word's end could not be pulled out into its handle, so this test proves nothing");
+
+        var back = await e.CensorSelectionAsync(CensorKind.None);
+        Assert.True(back.Changed, $"Put the words back was refused: {e.Status}");
+        var word = e.ClipsOn(0)[1];
+        Assert.Equal(CensorKind.None, word.Censor);
+        Assert.Equal(Scratch.Frame(2.5), Scratch.Frame(word.StartSeconds));
+        Assert.Equal(SelfCheck.RampFrames, Scratch.Frame(word.EndSeconds));
+
+        var left = Untouched(await ExportAsync(e, "end.wav"), 0, SelfCheck.RampFrames);
+        Assert.True(left.Wrong == 0, $"{left.Wrong} samples differ after the word was put back, the first at {left.First}: the words came back from the wrong place.");
+    }
+
+    [Fact]
     public async Task Muffling_a_reversed_clip_muffles_the_songs_own_words_not_the_reversed_sound()
     {
         using var straight = await EditorWithWordAsync(1.0, 1.5, name: "straight");

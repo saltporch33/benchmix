@@ -879,7 +879,7 @@ public sealed class PhoneEditor : IDisposable
             return Say(EditResult.No("Tap a clip first, then Censor. Split either side of a word to make it a clip of its own."));
 
         // Where each clip's words are in the song, before anything changes.
-        var plans = new List<(ClipModel Clip, string Song, long Start, long End)>();
+        var plans = new List<(ClipModel Clip, string Song, long Start, long End, bool Mapped)>();
         foreach (var (_, clip) in picked)
         {
             long start = TimelineEditor.SourceStartFrameOf(clip, Session);
@@ -889,9 +889,9 @@ public sealed class PhoneEditor : IDisposable
             {
                 if (info.Kind == kind) continue;
                 var (s, e) = info.ToOriginal(start, end);
-                plans.Add((clip, info.OriginalPath, s, e));
+                plans.Add((clip, info.OriginalPath, s, e, true));
             }
-            else if (kind != CensorKind.None) plans.Add((clip, clip.SourcePath, start, end));
+            else if (kind != CensorKind.None) plans.Add((clip, clip.SourcePath, start, end, false));
         }
         if (plans.Count == 0)
             return Say(EditResult.No(kind switch
@@ -904,18 +904,29 @@ public sealed class PhoneEditor : IDisposable
             return Say(EditResult.No($"Censor is for a word or a line: split the clip down to under {Censor.LongestSeconds:0} seconds first."));
 
         // The new sounds are written and loaded before the project changes, so a failure leaves it as it was.
-        var to = new List<(ClipModel Clip, string Path, long Start, long End)>();
+        var to = new List<(ClipModel Clip, string Path, long Start, long End, long Shift)>();
         try
         {
             foreach (var p in plans)
             {
                 var song = await Session.EnsureAudioAsync(p.Song);
-                if (p.End > song.FrameCount) return Say(EditResult.No("That song's file is shorter than the clip, so it cannot be censored."));
-                if (kind == CensorKind.None) { to.Add((p.Clip, p.Song, p.Start, p.End)); continue; }
-                var (path, info) = await Task.Run(() => Censor.Write(song, p.Start, p.End, kind, Censor.FolderFor(ProjectPath)));
+                long from = p.Start, upTo = p.End, shift = 0;
+                if (p.Mapped)
+                {
+                    // A censored clip trimmed outwards into its handles can reach, place for place,
+                    // before the song's first frame or past its last (a reversed file's handles are
+                    // the other way round). There is no song there: the clip loses that part, and
+                    // the rest of its words stay on the frames they were on.
+                    if (from < 0) { shift = -from; from = 0; }
+                    upTo = Math.Min(upTo, song.FrameCount);
+                }
+                if (upTo > song.FrameCount) return Say(EditResult.No("That song's file is shorter than the clip, so it cannot be censored."));
+                if (upTo <= from) return Say(EditResult.No("That clip holds none of the song's words, so there is nothing to censor or put back."));
+                if (kind == CensorKind.None) { to.Add((p.Clip, p.Song, from, upTo, shift)); continue; }
+                var (path, info) = await Task.Run(() => Censor.Write(song, from, upTo, kind, Censor.FolderFor(ProjectPath)));
                 _censorInfo[path] = info;
                 await Session.EnsureAudioAsync(path);
-                to.Add((p.Clip, path, info.MiddleStart, info.MiddleStart + (p.End - p.Start)));
+                to.Add((p.Clip, path, info.MiddleStart, info.MiddleStart + (upTo - from), shift));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ClipLoadException)
@@ -927,8 +938,9 @@ public sealed class PhoneEditor : IDisposable
         int n = to.Count;
         string what = kind switch { CensorKind.Reverse => "reverse", CensorKind.Muffle => "muffle", _ => "uncensor" };
         PushUndo(n == 1 ? $"{what} clip" : $"{what} {n} clips");
-        foreach (var (clip, path, start, end) in to)
+        foreach (var (clip, path, start, end, shift) in to)
         {
+            if (shift > 0) clip.TrackStartSeconds = TimelineEditor.SecondsOf(TimelineEditor.StartFrameOf(clip, Session) + shift, Session);
             clip.SourcePath = path;
             clip.SourceStartSeconds = Session.FramesToSeconds(start);
             clip.SourceEndSeconds = Session.FramesToSeconds(end);
