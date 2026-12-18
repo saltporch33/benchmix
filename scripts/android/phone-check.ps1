@@ -126,15 +126,38 @@ function Sound-Clock {
     if ($played.Count -eq 0) { return $null }
     [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played; Ours = $ours }
 }
-# The Save box opens where a file was last saved, or on Recent, where nothing can be saved: it is
-# always sent to Downloads before Save is tapped. On a tablet the list of places stays open beside
-# the files, so the word "Downloads" on screen does not mean the box is there (found on GitHub's
-# machines, 2026-12-18: Save tapped on Recent, and no file).
+# The Save box opens where a file was last saved, or on Recent, where nothing can be saved (its Save
+# button is greyed there). It is always sent to Downloads, and Save is tapped only once it takes a
+# tap, again until the box has gone. On a tablet the list of places stays open beside the files, so
+# the word "Downloads" on screen does not mean the box is there (found on GitHub's machines,
+# 2026-12-18: Save tapped on Recent, and no file; then Save tapped while Downloads was still
+# loading, and the box stayed open over the app for every check after it). A box that will not go
+# is closed with Back, so one failed save is one failed check. What the box last showed is kept for
+# the failure's detail.
+$script:SaveBoxSaw = ''
+function Save-Button($screen) {
+    if (-not $screen) { return $null }
+    $screen.SelectNodes('//node') | Where-Object { $_.text -like 'Save' -or $_.'content-desc' -like 'Save' } | Select-Object -First 1
+}
 function Save-In-Downloads {
-    if (Tap-Text @('Show roots') 3) { Start-Sleep -Milliseconds 800 }
+    $script:SaveBoxSaw = 'the Save box never opened'
+    $screen = $null
+    for ($i = 0; $i -lt 20 -and -not (Save-Button $screen); $i++) { Start-Sleep -Milliseconds 600; $screen = Screen }
+    if (-not (Save-Button $screen)) { return $false }
+    if (Tap-Text @('Show roots') 2) { Start-Sleep -Milliseconds 800 }
     Tap-Text @('Downloads') 5 | Out-Null
-    Start-Sleep -Seconds 1
-    return (Tap-Text @('SAVE', 'Save'))
+    for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Milliseconds 800
+        $screen = Screen
+        if (-not $screen) { continue }
+        $save = Save-Button $screen
+        if (-not $save) { return $true }
+        $script:SaveBoxSaw = 'Save ' + $(if ($save.enabled -eq 'true') { 'usable' } else { 'greyed' }) + '; on screen: ' +
+            ((@($screen.SelectNodes('//node') | ForEach-Object { if ($_.text) { $_.text } elseif ($_.'content-desc') { $_.'content-desc' } }) | Select-Object -First 30) -join '|')
+        if ($save.enabled -eq 'true') { Tap-Node $save; Start-Sleep -Milliseconds 1200 }
+    }
+    Sh 'input keyevent KEYCODE_BACK' | Out-Null
+    return $false
 }
 # Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
 function Announce([string]$path) {
@@ -529,7 +552,7 @@ Remove-Item $pulled -ErrorAction SilentlyContinue
 if ($saved) { A pull '/sdcard/Download/Check Song (edit).wav' $pulled | Out-Null }
 if (-not (Test-Path $pulled)) {
     Shot 'failed-export'
-    Check 'Export saves a WAV through the Save box' $false $(if ($exported) { 'Save was tapped, but no file came back from the phone' } else { 'the Save box could not be driven' })
+    Check 'Export saves a WAV through the Save box' $false $(if ($exported) { "the Save box closed, but no file came back from the phone; the app said: $(if ($saved) { $saved.Line.Trim() } else { 'nothing' })" } else { "the Save box would not save: $script:SaveBoxSaw" })
 } else {
     $join = [long][Math]::Round([double]::Parse($cutA, $Inv) * $Rate)
     $cutTo = [long][Math]::Round([double]::Parse($cutB, $Inv) * $Rate)
@@ -639,7 +662,7 @@ $wavLocal = Export-To-Phone 'WAV, 32-bit float' 'Check Song (edit).wav' 'muted-e
 $t = Trace
 if (-not $wavLocal) {
     Shot 'failed-muted-export'
-    Check 'With track 2 muted, the export ends where track 1 does' $false 'the export could not be driven, or no file came back'
+    Check 'With track 2 muted, the export ends where track 1 does' $false "the export could not be driven, or no file came back; the Save box: $script:SaveBoxSaw"
 } else {
     $lastEnd = (OnTrack $t 0)[-1].EndText
     $expected = [long][Math]::Round([double]::Parse($lastEnd, $Inv) * $Rate) + 2 * $Rate
@@ -651,7 +674,7 @@ if (-not $wavLocal) {
 $mp3Local = Export-To-Phone 'MP3, 320 kbps' 'Check Song (edit).mp3' 'muted-export.mp3'
 if (-not $mp3Local -or -not $wavLocal) {
     Shot 'failed-mp3-export'
-    Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false 'the MP3 export could not be driven, or no file came back'
+    Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false "the MP3 export could not be driven, or no file came back; the Save box: $script:SaveBoxSaw"
 } else {
     $decoded = Join-Path $work 'muted-export.mp3.wav'
     Remove-Item $decoded -ErrorAction SilentlyContinue
