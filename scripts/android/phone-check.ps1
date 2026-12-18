@@ -110,10 +110,10 @@ function Pick-Song([string]$name) {
     return $false
 }
 # What the device's sound output has played, in seconds per output, and the device's clock when it
-# was read: each output's own count of frames written, from the sound system's dump. An output that
-# lists one of the app's tracks is marked as the app's: that is the sound the playhead must keep to.
+# was read: each output's own count of frames written, from the sound system's dump. An output with
+# a track playing is the app's (nothing else plays on the hidden device): that is the sound the
+# playhead must keep to. Another output can go on writing silence at its own pace meanwhile.
 function Sound-Clock {
-    $appPid = "$(Sh "pidof $Pkg")".Trim()
     $lines = @(Sh 'date +%s%N; dumpsys media.audio_flinger')
     if ($lines.Count -lt 2 -or "$($lines[0])".Trim() -notmatch '^\d+$') { return $null }
     $played = @{}; $ours = @{}; $thread = $null; $rate = 0
@@ -121,7 +121,7 @@ function Sound-Clock {
         if ($l -match '^\s*Output thread (0x[0-9a-fA-F]+)') { $thread = $Matches[1]; $rate = 0 }
         elseif ($thread -and $l -match '^\s*Sample rate: (\d+) Hz') { $rate = [int]$Matches[1] }
         elseif ($thread -and $rate -gt 0 -and $l -match '^\s*Frames written: (\d+)') { $played[$thread] = [double]$Matches[1] / $rate }
-        elseif ($thread -and $appPid -match '^\d+$' -and $l -match "(^|\s)$appPid/\d+(\s|$)") { $ours[$thread] = $true }
+        elseif ($thread -and $l -match '^\s*\d+ Tracks of which ([1-9]\d*) are active') { $ours[$thread] = $true }
     }
     if ($played.Count -eq 0) { return $null }
     [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played; Ours = $ours }
@@ -452,6 +452,9 @@ if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
     $mine = @($keys | Where-Object { $c2.Ours.ContainsKey($_) })
     if ($mine.Count -gt 0) { $keys = $mine; $which = "the app's output" }
     foreach ($k in $keys) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) }
+    $all = @($c2.Played.Keys | Where-Object { $c1.Played.ContainsKey($_) } | ForEach-Object {
+        "{0}{1} {2:0.00}x" -f $_, $(if ($c2.Ours.ContainsKey($_)) { ' (playing)' } else { '' }), (($c2.Played[$_] - $c1.Played[$_]) / ($c2.At - $c1.At)) })
+    $which += "; outputs: " + ($all -join ', ')
 }
 $window = if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }
 $drops = if ($a -and $b -and $a.Underruns -ge 0) { "; the app's output ran dry $($b.Underruns - $a.Underruns) times meanwhile" } else { '' }
