@@ -25,7 +25,7 @@ $tools = if ($env:BENCHMIX_ANDROID_TOOLS) { $env:BENCHMIX_ANDROID_TOOLS } else {
 $ConsolePort = 5600
 $AdbPort = 5601
 $Serial = "127.0.0.1:$AdbPort"
-$log = Join-Path $tools 'logs\phone.log'
+$log = Join-Path $tools $(if ($Tablet) { 'logs\tablet.log' } else { 'logs\phone.log' })
 $Avd = if ($Tablet) { 'bmx36tab' } else { 'bmx36' }
 
 # The tablet is made once, beside the phone, from the same system image.
@@ -35,7 +35,7 @@ if ($Tablet -and -not (Test-Path (Join-Path $env:ANDROID_AVD_HOME 'bmx36tab.ini'
     $sysdir = ((Get-Content $phoneConfig | Where-Object { $_ -match '^image\.sysdir\.1\s*=' }) -split '=', 2)[1].Trim().TrimEnd('\', '/')
     $image = ($sysdir -replace '[\\/]', ';')
     $avdmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\avdmanager.bat'
-    & cmd.exe /c "echo no| `"$avdmanager`" create avd -n bmx36tab -k `"$image`" --force" 2>&1 | Select-Object -Last 3 | Out-File -Append $log -Encoding ascii
+    & cmd.exe /c "echo no| `"$avdmanager`" create avd -n bmx36tab -k `"$image`" --force" 2>&1 | Out-File (Join-Path $tools 'logs\avdmanager.log') -Encoding ascii
     $config = Join-Path $env:ANDROID_AVD_HOME 'bmx36tab.avd\config.ini'
     if (-not (Test-Path $config)) { "avdmanager did not make the test tablet from $image."; exit 1 }
     $lines = Get-Content $config | Where-Object { $_ -notmatch '^(hw\.lcd\.(width|height|density)|hw\.ramSize|hw\.audioInput|hw\.audioOutput|hw\.keyboard|disk\.dataPartition\.size|showDeviceFrame|hw\.initialOrientation)\s*=' }
@@ -92,6 +92,12 @@ if ("$(& $BmxAdb -s $Serial shell getprop sys.boot_completed 2>$null)".Trim() -e
 }
 
 if (Listener $ConsolePort) { "Port $ConsolePort is in use by something else. Nothing was started."; exit 1 }
+
+# A stopped emulator leaves a helper behind for up to 20 s ("emulator -kill <pid> -sleep 20") that still
+# holds the log it wrote to; the new one cannot write there until it has gone.
+for ($i = 0; $i -lt 40; $i++) {
+    try { [System.IO.File]::Open($log, 'OpenOrCreate', 'Write', 'None').Dispose(); break } catch { Start-Sleep -Seconds 1 }
+}
 
 # -no-window: nothing on screen. -no-audio: nothing from the speakers. -no-snapshot: a clean phone each time.
 $emuArgs = @('-avd', $Avd, '-ports', "$ConsolePort,$AdbPort", '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot',
