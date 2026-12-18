@@ -43,7 +43,7 @@ jobs:
       publish: ${{ steps.version.outputs.publish }}
       apk: ${{ steps.apk.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Decide the version
         id: version
@@ -73,12 +73,12 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "::notice title=Version::$version (code $code), publish=$publish"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
         env:
@@ -90,7 +90,7 @@ jobs:
           set +e
           {
             dotnet workload install android &&
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null &&
+            (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null &&
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' > /dev/null &&
             sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           } > setup.log 2>&1
@@ -127,17 +127,26 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - name: dotnet test (0 failed and 0 skipped)
+      # 0 failed, and 0 skipped but for the seven that need his own songs (EndToEndTests, StemTests):
+      # those are not on GitHub and never will be. They still run on the PC.
+      - name: dotnet test (0 failed; skipped only what needs his songs)
         shell: bash
         run: |
           set +e
-          dotnet test 2>&1 | tee test.log
+          dotnet test --logger 'console;verbosity=normal' 2>&1 | tee test.log
           code=${PIPESTATUS[0]}
-          if [ "$code" = 0 ] && grep -Eq '[Ss]kipped:? +[1-9]' test.log; then echo 'FAIL  some tests were skipped' >> test.log; code=1; fi
+          skipped=$(grep -Eo 'Skipped: +[0-9]+' test.log | awk '{ s += $2 } END { print s + 0 }')
+          allowed=$(grep -E '^\s*Skipped Benchmix\.Tests\.(EndToEndTests|StemTests)\.' test.log | sort -u | wc -l)
+          if [ "$code" = 0 ] && [ "${skipped:-0}" -gt "$allowed" ]; then
+            echo "FAIL  $skipped tests were skipped; only the $allowed that need his songs may be" >> test.log
+            grep -E '^\s*Skipped ' test.log | grep -Ev 'Benchmix\.Tests\.(EndToEndTests|StemTests)\.' | head -n 5 | sed 's/^\s*/FAIL  /' >> test.log
+            code=1
+          fi
+          echo "skipped $skipped, of which $allowed need his songs" >> test.log
           scripts/android/ci-annotate.sh test.log $code Tests
 
   devices:
@@ -153,7 +162,7 @@ jobs:
           - { device: tablet, rotation: 1 }
     name: devices (${{ matrix.device }}, rotation ${{ matrix.rotation }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: apk
@@ -222,7 +231,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: apk

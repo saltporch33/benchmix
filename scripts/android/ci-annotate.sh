@@ -12,6 +12,6 @@ if [ -n "$errors" ]; then
 elif [ "$code" != 0 ]; then
     tail -n 6 "$log" | while IFS= read -r line; do [ -n "$line" ] && echo "::error title=$title::$(esc "$line")"; done
 fi
-summary="$(grep -E 'PHONE CHECK:|VERDICT (PASS|FAIL)|^signature |^built |booted after|Passed!|Failed!|Total tests:|Test run summary|total: |failed: |succeeded: |skipped: ' "$log" | tail -n 4 | tr '\n' ' ')"
+summary="$(grep -E 'PHONE CHECK:|VERDICT (PASS|FAIL)|^signature |^built |booted after|Passed!|Failed!|Total tests:|Test run summary|total: |failed: |succeeded: |skipped: |^skipped [0-9]' "$log" | tail -n 4 | tr '\n' ' ')"
 [ -n "$summary" ] && echo "::notice title=$title::$(esc "$summary")"
 exit "$code"
