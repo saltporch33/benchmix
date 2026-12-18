@@ -269,7 +269,7 @@ if (-not $Apk -or -not (Test-Path $Apk)) { Write-Host 'No APK: scripts\android\b
 
 # The song: twelve seconds whose level steps every half second, with clicks and seeded noise, so
 # no two stretches of it are alike. Made by the desktop's engine tests' recipe, as a 24-bit WAV.
-$work = Join-Path $env:TEMP 'benchmix-phone-check'
+$work = Join-Path $(if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }) 'benchmix-phone-check'
 New-Item -ItemType Directory -Force $work | Out-Null
 $song = Join-Path $work 'Check Song.wav'
 if (-not (Test-Path $song)) {
@@ -516,6 +516,16 @@ function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$local
 # The desktop's own command-line tool, on the desktop's own SDK (not the private one this script's
 # tools use): decodes a file as the desktop app does, through Windows.
 function Invoke-Cli([string[]]$arguments, [string]$logName) {
+    if ($env:OS -ne 'Windows_NT') {
+        # GitHub's Linux machines (.github/workflows/phone.yml) have no Windows decoder or encoder:
+        # ffmpeg stands in for the two things asked of the tool here. Its decoder drops LAME's padding.
+        $log = Join-Path $work $logName
+        $ff = @('-nostdin', '-loglevel', 'error', '-y', '-i', $arguments[1], '-fflags', '+bitexact', '-map_metadata', '-1')
+        if ($arguments[0] -eq 'decode') { $ff += '-ar', $arguments[4], '-c:a', 'pcm_s16le', $arguments[2] }
+        else { $ff += '-t', $arguments[4], '-c:a', 'libmp3lame', '-b:a', '192k', $arguments[2] }
+        & ffmpeg @ff 2> $log
+        return $LASTEXITCODE
+    }
     $keep = @{}
     foreach ($n in 'DOTNET_ROOT', 'DOTNET_MULTILEVEL_LOOKUP') { $keep[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $null) }
     # Start-Process -Wait waits for every process the build starts, and a compile leaves the

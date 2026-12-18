@@ -53,10 +53,19 @@ public static class BenchmixFixture
 }
 '@
 
-$work = Join-Path $env:TEMP 'benchmix-fixtures'
+$work = Join-Path $(if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }) 'benchmix-fixtures'
 New-Item -ItemType Directory -Force $work | Out-Null
 $wav = Join-Path $work 'selfcheck-tone.wav'
 [BenchmixFixture]::WriteTone($wav)
+
+# On GitHub's Linux build machines (.github/workflows/phone.yml) there is no Windows encoder: ffmpeg's
+# LAME encodes it there. Either way the self-check's bounds hold (4.0 s, tone from 0.5 s).
+if ($env:OS -ne 'Windows_NT') {
+    & ffmpeg -nostdin -loglevel error -y -i $wav -c:a libmp3lame -b:a 192k $mp3
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $mp3)) { Write-Host 'fixture       FAIL  ffmpeg did not write the MP3'; exit 1 }
+    Write-Host ("fixture       made {0} ({1:N0} bytes, ffmpeg)" -f $mp3, (Get-Item $mp3).Length)
+    exit 0
+}
 
 # The desktop's own SDK builds and runs the desktop's tool: not the private one the Android build uses.
 foreach ($name in 'DOTNET_ROOT', 'DOTNET_MULTILEVEL_LOOKUP') { Remove-Item "Env:\$name" -ErrorAction SilentlyContinue }
