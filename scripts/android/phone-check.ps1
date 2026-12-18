@@ -132,7 +132,7 @@ function Announce([string]$path) {
 function Trace {
     $line = A logcat -d -s 'BenchmixCheck:V' | Select-String ' trace view=' | Select-Object -Last 1
     if (-not $line) { return $null }
-    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] active=(\d+) modes=([a-z,\-]*) status=(.*)$')
+    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] active=(\d+) modes=([a-z,\-]*)(?: underruns=(?<under>\d+))? status=(.*)$')
     if (-not $m.Success) { return $null }
     $g = $m.Groups
     $clips = @()
@@ -162,6 +162,7 @@ function Trace {
         Playhead = [double]::Parse($g[16].Value, $Inv); Playing = $g[17].Value -eq 'True'; Dirty = $g[18].Value -eq 'True'
         Undo = $g[19].Value; Tracks = $tracks; Clips = $clips; Active = [int]$g[22].Value
         Modes = @($g[23].Value -split ',' | Where-Object { $_ -and $_ -ne '-' }); Status = $g[24].Value
+        Underruns = $(if ($g['under'].Success) { [int]$g['under'].Value } else { -1 })
     }
 }
 function Wait-For([scriptblock]$condition, [double]$seconds = 10) {
@@ -447,9 +448,10 @@ if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
     foreach ($k in $c2.Played.Keys) { if ($c1.Played.ContainsKey($k)) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) } }
 }
 $window = if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }
+$drops = if ($a -and $b -and $a.Underruns -ge 0) { "; the app's output ran dry $($b.Underruns - $a.Underruns) times meanwhile" } else { '' }
 if ($sound -gt 0.5) {
     $pace = $speed / $sound
-    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace" -f $speed, $window, $sound, $pace)
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace{4}" -f $speed, $window, $sound, $pace, $drops)
 } else {
     Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s (the device's sound clock could not be read)" -f $speed, $window)
 }
