@@ -93,11 +93,82 @@ function Tap-Text([string[]]$texts, [int]$tries = 12) {
     return $false
 }
 
+# Opens a song in Downloads through Android's own file picker. The picker opens where it was last, or
+# on Recent. On a device that has just booted, a file pushed a moment ago can take a while to be
+# listed (found on GitHub's machines, 2026-12-18: the first pick on a fresh tablet), so Downloads
+# is opened again until it shows the file, for up to about half a minute.
+function Pick-Song([string]$name) {
+    if (-not (Tap-Text @('Open a song'))) { return $false }
+    for ($round = 0; $round -lt 5; $round++) {
+        Start-Sleep -Seconds 2
+        if (Find (Screen) $name) { return (Tap-Text @($name)) }
+        if (Tap-Text @('Show roots') 3) { Start-Sleep -Milliseconds 800 }
+        Tap-Text @('Downloads') 3 | Out-Null
+        Start-Sleep -Seconds 2
+        if (Find (Screen) $name) { return (Tap-Text @($name)) }
+    }
+    return $false
+}
+# What the device's sound output has played, in seconds per output, and the device's clock when it
+# was read: each output's own count of frames written, from the sound system's dump. An output with
+# a track playing is the app's (nothing else plays on the hidden device): that is the sound the
+# playhead must keep to. Another output can go on writing silence at its own pace meanwhile.
+function Sound-Clock {
+    $lines = @(Sh 'date +%s%N; dumpsys media.audio_flinger')
+    if ($lines.Count -lt 2 -or "$($lines[0])".Trim() -notmatch '^\d+$') { return $null }
+    $played = @{}; $ours = @{}; $thread = $null; $rate = 0
+    foreach ($l in $lines) {
+        if ($l -match '^\s*Output thread (0x[0-9a-fA-F]+)') { $thread = $Matches[1]; $rate = 0 }
+        elseif ($thread -and $l -match '^\s*Sample rate: (\d+) Hz') { $rate = [int]$Matches[1] }
+        elseif ($thread -and $rate -gt 0 -and $l -match '^\s*Frames written: (\d+)') { $played[$thread] = [double]$Matches[1] / $rate }
+        elseif ($thread -and $l -match '^\s*\d+ Tracks of which ([1-9]\d*) are active') { $ours[$thread] = $true }
+    }
+    if ($played.Count -eq 0) { return $null }
+    [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played; Ours = $ours }
+}
+# The Save box opens where a file was last saved, or on Recent, where nothing can be saved (its Save
+# button is greyed there). It is always sent to Downloads, and Save is tapped only once it takes a
+# tap, again until the box has gone. On a tablet the list of places stays open beside the files, so
+# the word "Downloads" on screen does not mean the box is there (found on GitHub's machines,
+# 2026-12-18: Save tapped on Recent, and no file; then Save tapped while Downloads was still
+# loading, and the box stayed open over the app for every check after it). A box that will not go
+# is closed with Back, so one failed save is one failed check. What the box last showed is kept for
+# the failure's detail.
+$script:SaveBoxSaw = ''
+function Save-Button($screen) {
+    if (-not $screen) { return $null }
+    $screen.SelectNodes('//node') | Where-Object { $_.text -like 'Save' -or $_.'content-desc' -like 'Save' } | Select-Object -First 1
+}
+function Save-In-Downloads {
+    $script:SaveBoxSaw = 'the Save box never opened'
+    $screen = $null
+    for ($i = 0; $i -lt 20 -and -not (Save-Button $screen); $i++) { Start-Sleep -Milliseconds 600; $screen = Screen }
+    if (-not (Save-Button $screen)) { return $false }
+    if (Tap-Text @('Show roots') 2) { Start-Sleep -Milliseconds 800 }
+    Tap-Text @('Downloads') 5 | Out-Null
+    for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Milliseconds 800
+        $screen = Screen
+        if (-not $screen) { continue }
+        $save = Save-Button $screen
+        if (-not $save) { return $true }
+        $script:SaveBoxSaw = 'Save ' + $(if ($save.enabled -eq 'true') { 'usable' } else { 'greyed' }) + '; on screen: ' +
+            ((@($screen.SelectNodes('//node') | ForEach-Object { if ($_.text) { $_.text } elseif ($_.'content-desc') { $_.'content-desc' } }) | Select-Object -First 30) -join '|')
+        if ($save.enabled -eq 'true') { Tap-Node $save; Start-Sleep -Milliseconds 1200 }
+    }
+    Sh 'input keyevent KEYCODE_BACK' | Out-Null
+    return $false
+}
+# Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
+function Announce([string]$path) {
+    Sh "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://$($path -replace ' ', '%20')'" | Out-Null
+}
+
 # ---- reading the app's trace ----
 function Trace {
     $line = A logcat -d -s 'BenchmixCheck:V' | Select-String ' trace view=' | Select-Object -Last 1
     if (-not $line) { return $null }
-    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] active=(\d+) modes=([a-z,\-]*) status=(.*)$')
+    $m = [regex]::Match($line.Line, '^(\d\d-\d\d \d\d:\d\d:\d\d\.\d+).* trace view=(\d+),(\d+),(\d+)x(\d+) overview=0-(\d+) ruler=(\d+)-(\d+) lanes=([\d\-,]*) header=(\d+) ms=([\d:,]*) pps=([\d.]+) scroll=(-?[\d.]+) ovlen=([\d.]+) ovpad=([\d.]+) playhead=([\d.]+) playing=(True|False) dirty=(True|False) undo=(.*?) tracks=\[(.*?)\] clips=\[(.*?)\] active=(\d+) modes=([a-z,\-]*)(?: underruns=(?<under>\d+))? status=(.*)$')
     if (-not $m.Success) { return $null }
     $g = $m.Groups
     $clips = @()
@@ -127,6 +198,7 @@ function Trace {
         Playhead = [double]::Parse($g[16].Value, $Inv); Playing = $g[17].Value -eq 'True'; Dirty = $g[18].Value -eq 'True'
         Undo = $g[19].Value; Tracks = $tracks; Clips = $clips; Active = [int]$g[22].Value
         Modes = @($g[23].Value -split ',' | Where-Object { $_ -and $_ -ne '-' }); Status = $g[24].Value
+        Underruns = $(if ($g['under'].Success) { [int]$g['under'].Value } else { -1 })
     }
 }
 function Wait-For([scriptblock]$condition, [double]$seconds = 10) {
@@ -269,7 +341,7 @@ if (-not $Apk -or -not (Test-Path $Apk)) { Write-Host 'No APK: scripts\android\b
 
 # The song: twelve seconds whose level steps every half second, with clicks and seeded noise, so
 # no two stretches of it are alike. Made by the desktop's engine tests' recipe, as a 24-bit WAV.
-$work = Join-Path $env:TEMP 'benchmix-phone-check'
+$work = Join-Path $(if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }) 'benchmix-phone-check'
 New-Item -ItemType Directory -Force $work | Out-Null
 $song = Join-Path $work 'Check Song.wav'
 if (-not (Test-Path $song)) {
@@ -300,6 +372,7 @@ $Rate = 48000
 
 Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav'" | Out-Null
 A push $song '/sdcard/Download/Check Song.wav' | Out-Null
+Announce '/sdcard/Download/Check Song.wav'
 $installed = (A install -r $Apk | Select-Object -Last 1) -join ''
 if ($installed -notmatch 'Success') { Write-Host "install failed: $installed"; exit 1 }
 Sh "pm clear $Pkg" | Out-Null                                  # a phone with no projects: the same start every time
@@ -315,14 +388,7 @@ A logcat -c | Out-Null
 Sh "am start -W -n $Pkg/.MainActivity --ez trace true" | Out-Null
 
 # ---- 1. pick the song in Android's own file picker ----
-$picked = $false
-if (Tap-Text @('Open a song')) {
-    Start-Sleep -Seconds 2
-    if (-not (Find (Screen) 'Check Song.wav')) {
-        if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-    }
-    $picked = Tap-Text @('Check Song.wav')
-}
+$picked = Pick-Song 'Check Song.wav'
 $t = Wait-For { param($x) $x.Clips.Count -eq 1 -and $x.Width -gt 0 } 20
 $opened = (A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Check Song.wav' | Select-Object -Last 1)
 $ok = $picked -and $t -and $t.Clips.Count -eq 1 -and $t.Clips[0].StartText -eq '0' -and $t.Clips[0].EndText -eq '12' -and "$opened" -match 'at 48000 Hz, 12\.000s, output opened'
@@ -403,10 +469,34 @@ Wait-For { param($x) [Math]::Abs($x.Playhead - $from) -lt 0.001 } 6 | Out-Null
 $playAt = Centre (Find (Screen) 'Play')
 Sh "input tap $($playAt[0]) $($playAt[1])" | Out-Null
 $a = Wait-For { param($x) $x.Playing -and $x.Playhead -gt $from + 0.3 } 8
-Start-Sleep -Milliseconds 1600
+# Against the device's own sound as well as its clock. The playhead is drawn where the sound is, so
+# it can only keep time with the device's output. On GitHub's 4-core machines the hidden devices ran
+# 0.86x to 0.89x of real time while its timeline was drawn in software (2026-12-18; the self-check's
+# stopwatch measurement 1.0x on the same device). Read off the output's own count of frames played,
+# a slow device shows as a slow sound clock, and a fault in the app as a playhead that leaves it.
+$c1 = Sound-Clock
+Start-Sleep -Milliseconds 4000
 $b = Trace
+$c2 = Sound-Clock
 $speed = if ($a -and $b -and $b.At -gt $a.At) { ($b.Playhead - $a.Playhead) / ($b.At - $a.At).TotalSeconds } else { 0 }
-Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s" -f $speed, $(if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }))
+$sound = 0.0; $which = 'the fastest output'     # 0.0, not 0: with an int first, [Math]::Max rounds 0.91 to 1
+if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
+    $keys = @($c2.Played.Keys | Where-Object { $c1.Played.ContainsKey($_) })
+    $mine = @($keys | Where-Object { $c2.Ours.ContainsKey($_) })
+    if ($mine.Count -gt 0) { $keys = $mine; $which = "the app's output" }
+    foreach ($k in $keys) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) }
+    $all = @($c2.Played.Keys | Where-Object { $c1.Played.ContainsKey($_) } | ForEach-Object {
+        "{0}{1} {2:0.00}x" -f $_, $(if ($c2.Ours.ContainsKey($_)) { ' (playing)' } else { '' }), (($c2.Played[$_] - $c1.Played[$_]) / ($c2.At - $c1.At)) })
+    $which += "; outputs: " + ($all -join ', ')
+}
+$window = if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }
+$drops = if ($a -and $b -and $a.Underruns -ge 0) { "; the app's output ran dry $($b.Underruns - $a.Underruns) times meanwhile" } else { '' }
+if ($sound -gt 0.5) {
+    $pace = $speed / $sound
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound ({5}) {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace{4}" -f $speed, $window, $sound, $pace, $drops, $which)
+} else {
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s (the device's sound clock could not be read)" -f $speed, $window)
+}
 Sh "input tap $($playAt[0]) $($playAt[1])" | Out-Null
 $p = Wait-For { param($x) -not $x.Playing } 6
 Start-Sleep -Milliseconds 1200
@@ -448,12 +538,7 @@ if (Tap-Text @('More')) {
             Start-Sleep -Seconds 2
             Tap-Text @('Save on phone', 'SAVE ON PHONE') | Out-Null
             Start-Sleep -Seconds 2
-            # The Save box opens where a file was last saved, or nowhere; make it Downloads.
-            $screen = Screen
-            if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
-                if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-            }
-            $exported = Tap-Text @('SAVE', 'Save')
+            $exported = Save-In-Downloads
         }
     }
 }
@@ -467,7 +552,7 @@ Remove-Item $pulled -ErrorAction SilentlyContinue
 if ($saved) { A pull '/sdcard/Download/Check Song (edit).wav' $pulled | Out-Null }
 if (-not (Test-Path $pulled)) {
     Shot 'failed-export'
-    Check 'Export saves a WAV through the Save box' $false $(if ($exported) { 'Save was tapped, but no file came back from the phone' } else { 'the Save box could not be driven' })
+    Check 'Export saves a WAV through the Save box' $false $(if ($exported) { "the Save box closed, but no file came back from the phone; the app said: $(if ($saved) { $saved.Line.Trim() } else { 'nothing' })" } else { "the Save box would not save: $script:SaveBoxSaw" })
 } else {
     $join = [long][Math]::Round([double]::Parse($cutA, $Inv) * $Rate)
     $cutTo = [long][Math]::Round([double]::Parse($cutB, $Inv) * $Rate)
@@ -495,11 +580,7 @@ function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$local
     if (-not (Tap-Text @('Export', 'EXPORT'))) { return $null }
     if (-not (Tap-Text @('Save on phone', 'SAVE ON PHONE') 40)) { return $null }
     Start-Sleep -Seconds 2
-    $screen = Screen
-    if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
-        if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-    }
-    if (-not (Tap-Text @('SAVE', 'Save'))) { return $null }
+    if (-not (Save-In-Downloads)) { return $null }
     $saved = $false
     for ($i = 0; $i -lt 30 -and -not $saved; $i++) {
         Start-Sleep -Milliseconds 700
@@ -516,6 +597,16 @@ function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$local
 # The desktop's own command-line tool, on the desktop's own SDK (not the private one this script's
 # tools use): decodes a file as the desktop app does, through Windows.
 function Invoke-Cli([string[]]$arguments, [string]$logName) {
+    if ($env:OS -ne 'Windows_NT') {
+        # GitHub's Linux machines (.github/workflows/phone.yml) have no Windows decoder or encoder:
+        # ffmpeg stands in for the two things asked of the tool here. Its decoder drops LAME's padding.
+        $log = Join-Path $work $logName
+        $ff = @('-nostdin', '-loglevel', 'error', '-y', '-i', $arguments[1], '-fflags', '+bitexact', '-map_metadata', '-1')
+        if ($arguments[0] -eq 'decode') { $ff += '-ar', $arguments[4], '-c:a', 'pcm_s16le', $arguments[2] }
+        else { $ff += '-t', $arguments[4], '-c:a', 'libmp3lame', '-b:a', '192k', $arguments[2] }
+        & ffmpeg @ff 2> $log
+        return $LASTEXITCODE
+    }
     $keep = @{}
     foreach ($n in 'DOTNET_ROOT', 'DOTNET_MULTILEVEL_LOOKUP') { $keep[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $null) }
     # Start-Process -Wait waits for every process the build starts, and a compile leaves the
@@ -571,7 +662,7 @@ $wavLocal = Export-To-Phone 'WAV, 32-bit float' 'Check Song (edit).wav' 'muted-e
 $t = Trace
 if (-not $wavLocal) {
     Shot 'failed-muted-export'
-    Check 'With track 2 muted, the export ends where track 1 does' $false 'the export could not be driven, or no file came back'
+    Check 'With track 2 muted, the export ends where track 1 does' $false "the export could not be driven, or no file came back; the Save box: $script:SaveBoxSaw"
 } else {
     $lastEnd = (OnTrack $t 0)[-1].EndText
     $expected = [long][Math]::Round([double]::Parse($lastEnd, $Inv) * $Rate) + 2 * $Rate
@@ -583,7 +674,7 @@ if (-not $wavLocal) {
 $mp3Local = Export-To-Phone 'MP3, 320 kbps' 'Check Song (edit).mp3' 'muted-export.mp3'
 if (-not $mp3Local -or -not $wavLocal) {
     Shot 'failed-mp3-export'
-    Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false 'the MP3 export could not be driven, or no file came back'
+    Check 'An MP3 export, decoded on the PC, is the WAV export of the same mix' $false "the MP3 export could not be driven, or no file came back; the Save box: $script:SaveBoxSaw"
 } else {
     $decoded = Join-Path $work 'muted-export.mp3.wav'
     Remove-Item $decoded -ErrorAction SilentlyContinue
@@ -786,20 +877,15 @@ if (-not (Test-Path $long)) {
 } else {
     Sh "rm -f '/sdcard/Download/Long Song.mp3'" | Out-Null
     A push $long '/sdcard/Download/Long Song.mp3' | Out-Null
+    Announce '/sdcard/Download/Long Song.mp3'
     Sh 'input keyevent KEYCODE_BACK' | Out-Null                 # back to the project list
     Start-Sleep -Seconds 1
     A logcat -c | Out-Null
     $first = $null; $again = $null
-    if (Tap-Text @('Open a song')) {
-        Start-Sleep -Seconds 2
-        if (-not (Find (Screen) 'Long Song.mp3')) {
-            if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-        }
-        if (Tap-Text @('Long Song.mp3')) {
-            for ($i = 0; $i -lt 120 -and -not $first; $i++) {
-                Start-Sleep -Milliseconds 500
-                $first = A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Long Song.mp3 .* in ([\d.]+)s' | Select-Object -Last 1
-            }
+    if (Pick-Song 'Long Song.mp3') {
+        for ($i = 0; $i -lt 120 -and -not $first; $i++) {
+            Start-Sleep -Milliseconds 500
+            $first = A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Long Song.mp3 .* in ([\d.]+)s' | Select-Object -Last 1
         }
     }
     if ($first) {

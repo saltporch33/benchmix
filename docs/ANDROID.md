@@ -303,6 +303,47 @@ emulator" on adb's defaults and would break if they could see two; `phone-start.
 outside, by which process holds which connection, that they cannot. Never run an adb command
 against port 5037 from these scripts.
 
+### On GitHub's machines (2026-12-18)
+
+`.github/workflows/phone.yml` does all of the above with the PC off, on every pull request into
+`android` or `main` and every push to `android`: the APK on Linux (`ci-build-apk.sh`, with
+`build-lame.sh` and `make-fixtures.ps1`, ffmpeg standing in for Windows' encoder), `dotnet test` on
+Windows, and on Linux the hidden phone and the hidden tablet both ways up (`ci-emulator.sh`, the
+PC's settings and ports), each running `phone-run.ps1 -SelfCheck` and `phone-check.ps1` under
+PowerShell 7 unchanged but for ffmpeg in place of the desktop's command-line tool. Failed checks
+and each step's verdict come back as annotations on the commit's check runs
+(`ci-annotate.sh`): a cloud session cannot open the run's log, only those.
+
+First green run 2026-12-18 (`6774fab`): 515 + 88 tests with none failed (7 skipped, the ones that
+need his songs: `EndToEndTests`, `StemTests`, `StemSplitTests`, which run only on the PC); the
+self-check 10 of 10 on phone and tablet; all 36 touch checks on the phone and on the tablet both
+ways up. What GitHub's 4-core machines changed:
+- **"Play runs in real time" is judged against the device's own sound**: the pace of the output
+  that is playing the app's track, read off its count of frames written (`dumpsys
+  media.audio_flinger`, the output with an active track). On GitHub's machines that output itself
+  runs at 0.91x to 0.97x of real time, and the playhead keeps its pace with no dropouts; against
+  the clock alone it read 0.86x to 0.99x and failed about half the runs. On the PC it always
+  passed against the clock alone.
+  The CI emulator draws at 30 Hz (`hw.lcd.vsync`), not 60.
+- **The picker is given time to list a just-pushed song** (`Pick-Song` in `phone-check.ps1`): on a
+  device booted a minute before, Downloads did not show it at first. **The Save box is always sent
+  to Downloads** (`Save-In-Downloads`): on a fresh tablet it opened on Recent, where Save does nothing,
+  with "Downloads" already on screen in the list of places beside it. Save is tapped only once it
+  is not greyed, again until the box goes, and a box that stays is closed with Back: one Save tapped
+  while Downloads was still loading left the box over the app, and 20 of 36 checks failed behind it.
+- **One self-check at a time, app-wide** (`MainActivity.Check.cs`): one tablet run had two exports'
+  files go missing mid-check, as if a second self-check had cleared the folder under the first.
+
+It signs with the Benchmix key when the repository's secrets `BENCHMIX_KEYSTORE_B64` (the
+keystore, base64) and `BENCHMIX_KEYSTORE_PASS` hold it, and checks the certificate is the key's;
+without them a throwaway key signs an APK that is for the hidden devices only. **A beta is
+published by the `release` job** when a push to `android` carries a first line in
+`scripts/android/release.txt` that ends in `-beta` and has no release yet (the lines after it are
+the "new in this version" text), the key is there and every job passed; or by hand, from the
+workflow's Run button with a version. A version without `-beta` is never published on its own:
+that changes which version he uses day to day, and he is asked first. A release's version code is
+`yyMMdd` and 50 plus the UTC hour, above any build the PC makes that day.
+
 ## What is proven, and how
 
 **On the PC, `dotnet test`**: `tests/Benchmix.Mobile.Tests` runs the phone's logic against the

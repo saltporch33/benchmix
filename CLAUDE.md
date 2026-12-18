@@ -212,7 +212,8 @@ mistakes, not by describing the project.
 
 ## How to prove a change
 
-No CI. Every gate is a human typing a command.
+No CI for the desktop app: every gate below is a human typing a command. The phone app has CI
+(`.github/workflows/phone.yml`, 2026-12-18, `docs/ANDROID.md`), which also runs `dotnet test` on Windows.
 
 ```bash
 dotnet test        # bar: 0 failed AND 0 skipped

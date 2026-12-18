@@ -1,0 +1,2 @@
+1.2.0-beta
+Censor a word: split either side of it, tap the clip, then Censor to play it backwards, muffle it, or put the words back. The screen now fits a tablet too, upright or on its side, and both tracks always fit on a phone held sideways.

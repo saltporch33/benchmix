@@ -590,7 +590,7 @@ public partial class MainActivity : Activity
         if (editor.SnapEnabled) modes.Add("snap");
         if (editor.HasClipboard) modes.Add("clipboard");
         string line = System.FormattableString.Invariant(
-            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} tracks=[{string.Join(" ", tracks)}] clips=[{string.Join(" ", clips)}] active={editor.ActiveTrack} modes={(modes.Count == 0 ? "-" : string.Join(",", modes))} status={editor.Status}");
+            $"trace {_timeline.Describe()} playhead={editor.Session.Engine.PositionSeconds:0.#####} playing={editor.IsPlaying} dirty={editor.Dirty} undo={editor.UndoLabel ?? "-"} tracks=[{string.Join(" ", tracks)}] clips=[{string.Join(" ", clips)}] active={editor.ActiveTrack} modes={(modes.Count == 0 ? "-" : string.Join(",", modes))} underruns={editor.Output?.Underruns ?? 0} status={editor.Status}");
         if (line == _lastTrace) return;
         _lastTrace = line;
         Log.Info(LogTag, line);
