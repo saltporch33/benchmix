@@ -314,6 +314,21 @@ PowerShell 7 unchanged but for ffmpeg in place of the desktop's command-line too
 and each step's verdict come back as annotations on the commit's check runs
 (`ci-annotate.sh`): a cloud session cannot open the run's log, only those.
 
+First green run 2026-12-18 (`6774fab`): 515 + 88 tests with none failed (7 skipped, the ones that
+need his songs: `EndToEndTests`, `StemTests`, `StemSplitTests`, which run only on the PC); the
+self-check 10 of 10 on phone and tablet; all 36 touch checks on the phone and on the tablet both
+ways up. What GitHub's 4-core machines changed:
+- **"Play runs in real time" is judged against the device's own sound**, read off the output's count
+  of frames played (`dumpsys media.audio_flinger`), as well as its clock. Against the clock alone
+  the hidden devices read 0.86x to 0.90x there; the sound ran at 1.00x and the drawn playhead
+  behind it. The CI emulator draws at 30 Hz (`hw.lcd.vsync`), not 60; since then the phone reads
+  0.99x of the sound's pace and the tablet 0.93x (bound 0.9). The tablet's lag is the machine's,
+  as far as can be told (1.0x on the PC), but it is a measurement nobody has made on a real tablet.
+- **The picker is given time to list a just-pushed song** (`Pick-Song` in `phone-check.ps1`): on a
+  device booted a minute before, Downloads did not show it at first.
+- **One self-check at a time, app-wide** (`MainActivity.Check.cs`): one tablet run had two exports'
+  files go missing mid-check, as if a second self-check had cleared the folder under the first.
+
 It signs with the Benchmix key when the repository's secrets `BENCHMIX_KEYSTORE_B64` (the
 keystore, base64) and `BENCHMIX_KEYSTORE_PASS` hold it, and checks the certificate is the key's;
 without them a throwaway key signs an APK that is for the hidden devices only. **A beta is
