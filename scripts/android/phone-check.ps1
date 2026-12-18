@@ -93,6 +93,27 @@ function Tap-Text([string[]]$texts, [int]$tries = 12) {
     return $false
 }
 
+# Opens a song in Downloads through Android's own file picker. The picker opens where it was last, or
+# on Recent. On a device that has just booted, a file pushed a moment ago can take a while to be
+# listed (found on GitHub's machines, 2026-12-18: the first pick on a fresh tablet), so Downloads
+# is opened again until it shows the file, for up to about half a minute.
+function Pick-Song([string]$name) {
+    if (-not (Tap-Text @('Open a song'))) { return $false }
+    for ($round = 0; $round -lt 5; $round++) {
+        Start-Sleep -Seconds 2
+        if (Find (Screen) $name) { return (Tap-Text @($name)) }
+        if (Tap-Text @('Show roots') 3) { Start-Sleep -Milliseconds 800 }
+        Tap-Text @('Downloads') 3 | Out-Null
+        Start-Sleep -Seconds 2
+        if (Find (Screen) $name) { return (Tap-Text @($name)) }
+    }
+    return $false
+}
+# Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
+function Announce([string]$path) {
+    Sh "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://$($path -replace ' ', '%20')'" | Out-Null
+}
+
 # ---- reading the app's trace ----
 function Trace {
     $line = A logcat -d -s 'BenchmixCheck:V' | Select-String ' trace view=' | Select-Object -Last 1
@@ -300,6 +321,7 @@ $Rate = 48000
 
 Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav'" | Out-Null
 A push $song '/sdcard/Download/Check Song.wav' | Out-Null
+Announce '/sdcard/Download/Check Song.wav'
 $installed = (A install -r $Apk | Select-Object -Last 1) -join ''
 if ($installed -notmatch 'Success') { Write-Host "install failed: $installed"; exit 1 }
 Sh "pm clear $Pkg" | Out-Null                                  # a phone with no projects: the same start every time
@@ -315,14 +337,7 @@ A logcat -c | Out-Null
 Sh "am start -W -n $Pkg/.MainActivity --ez trace true" | Out-Null
 
 # ---- 1. pick the song in Android's own file picker ----
-$picked = $false
-if (Tap-Text @('Open a song')) {
-    Start-Sleep -Seconds 2
-    if (-not (Find (Screen) 'Check Song.wav')) {
-        if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-    }
-    $picked = Tap-Text @('Check Song.wav')
-}
+$picked = Pick-Song 'Check Song.wav'
 $t = Wait-For { param($x) $x.Clips.Count -eq 1 -and $x.Width -gt 0 } 20
 $opened = (A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Check Song.wav' | Select-Object -Last 1)
 $ok = $picked -and $t -and $t.Clips.Count -eq 1 -and $t.Clips[0].StartText -eq '0' -and $t.Clips[0].EndText -eq '12' -and "$opened" -match 'at 48000 Hz, 12\.000s, output opened'
@@ -796,20 +811,15 @@ if (-not (Test-Path $long)) {
 } else {
     Sh "rm -f '/sdcard/Download/Long Song.mp3'" | Out-Null
     A push $long '/sdcard/Download/Long Song.mp3' | Out-Null
+    Announce '/sdcard/Download/Long Song.mp3'
     Sh 'input keyevent KEYCODE_BACK' | Out-Null                 # back to the project list
     Start-Sleep -Seconds 1
     A logcat -c | Out-Null
     $first = $null; $again = $null
-    if (Tap-Text @('Open a song')) {
-        Start-Sleep -Seconds 2
-        if (-not (Find (Screen) 'Long Song.mp3')) {
-            if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-        }
-        if (Tap-Text @('Long Song.mp3')) {
-            for ($i = 0; $i -lt 120 -and -not $first; $i++) {
-                Start-Sleep -Milliseconds 500
-                $first = A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Long Song.mp3 .* in ([\d.]+)s' | Select-Object -Last 1
-            }
+    if (Pick-Song 'Long Song.mp3') {
+        for ($i = 0; $i -lt 120 -and -not $first; $i++) {
+            Start-Sleep -Milliseconds 500
+            $first = A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Long Song.mp3 .* in ([\d.]+)s' | Select-Object -Last 1
         }
     }
     if ($first) {

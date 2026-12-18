@@ -213,6 +213,18 @@ jobs:
           code=${PIPESTATUS[0]}
           scripts/android/ci-annotate.sh check.log $code "Touch checks (${{ matrix.device }}, rotation ${{ matrix.rotation }})"
 
+      - name: What the screen showed when it failed
+        if: failure()
+        shell: bash
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"; s=127.0.0.1:5601
+          "$adb" -s $s shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+          words="$("$adb" -s $s shell cat /sdcard/ui.xml 2>/dev/null | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | head -n 40 | tr '\n' '|')"
+          top="$("$adb" -s $s shell dumpsys activity activities 2>/dev/null | grep -m 1 -E 'topResumedActivity|mResumedActivity' | tr -s ' ')"
+          echo "::notice title=On screen::${words:-nothing could be read}"
+          echo "::notice title=In front::${top:-unknown}"
+          "$adb" -s $s logcat -d -s BenchmixCheck:V AndroidRuntime:E 2>/dev/null | grep -v ' trace view=' | tail -n 4 | while IFS= read -r l; do echo "::notice title=App log::${l//%/%25}"; done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
