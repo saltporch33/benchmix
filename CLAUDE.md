@@ -381,6 +381,10 @@ being proactive about building this app."* Fold his report on a beta into the ne
 - **Releases are numbered in three parts from 2026-12-17**, one sequence for PC and phone: 1.0 is
   the PC's v2026.10.29.7, and milestone 3 is `1.1.0-beta` (the app shows "1.1.0 beta"). The
   APK's version code is still the build date (`yyMMddNN`), so it stays above the dated builds'.
+  **A second release on the same day needs `-Build 2`** (and so on) for both `build-apk.ps1` and
+  `release-apk.ps1`: the code changes, a three-part name does not (1.2.0-beta is 26121702).
+- **The timeline does not scroll up and down.** The lanes share whatever height there is; a floor
+  on a lane's height puts track 2 off the screen on a phone on its side (1.1.0 did, at 110 dp).
 - **Select on the phone is the desktop's Ctrl+click, and Snap off is its Ctrl** — for a loop as for
   a move (whole repeats with Snap on, a part-repeat with it off). Copy, Paste, Repeat, a group carry
   and Loop are `SectionSelection`, `TimelineEditor`, `GroupMove` and `LoopDrag` as they are.
