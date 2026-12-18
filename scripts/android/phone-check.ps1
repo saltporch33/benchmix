@@ -303,6 +303,11 @@ A push $song '/sdcard/Download/Check Song.wav' | Out-Null
 $installed = (A install -r $Apk | Select-Object -Last 1) -join ''
 if ($installed -notmatch 'Success') { Write-Host "install failed: $installed"; exit 1 }
 Sh "pm clear $Pkg" | Out-Null                                  # a phone with no projects: the same start every time
+$autoRotate = "$(Sh 'settings get system accelerometer_rotation')".Trim()
+function Restore-Rotation {
+    Sh 'settings put system user_rotation 0' | Out-Null
+    if ($autoRotate -match '^\d+$') { Sh "settings put system accelerometer_rotation $autoRotate" | Out-Null }
+}
 Sh 'settings put system accelerometer_rotation 0' | Out-Null
 Sh "settings put system user_rotation $Rotation" | Out-Null
 Start-Sleep -Seconds 1
@@ -322,7 +327,7 @@ $t = Wait-For { param($x) $x.Clips.Count -eq 1 -and $x.Width -gt 0 } 20
 $opened = (A logcat -d -s 'BenchmixCheck:V' | Select-String 'opened Check Song.wav' | Select-Object -Last 1)
 $ok = $picked -and $t -and $t.Clips.Count -eq 1 -and $t.Clips[0].StartText -eq '0' -and $t.Clips[0].EndText -eq '12' -and "$opened" -match 'at 48000 Hz, 12\.000s, output opened'
 Check 'Open a song through the file picker' $ok $(if ($opened) { ($opened.Line -replace '^.*BenchmixCheck: ', '') } else { 'the app never said it had opened the song' })
-if (-not $ok) { Shot 'failed-open'; Write-Host 'PHONE CHECK: could not get past opening a song'; exit 1 }
+if (-not $ok) { Shot 'failed-open'; Restore-Rotation; Write-Host 'PHONE CHECK: could not get past opening a song'; exit 1 }
 Shot '1-opened'
 
 # ---- 2. the ruler moves the playhead; Split cuts there ----
@@ -513,6 +518,11 @@ function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$local
 function Invoke-Cli([string[]]$arguments, [string]$logName) {
     $keep = @{}
     foreach ($n in 'DOTNET_ROOT', 'DOTNET_MULTILEVEL_LOOKUP') { $keep[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $null) }
+    # Start-Process -Wait waits for every process the build starts, and a compile leaves the
+    # compiler server and MSBuild's nodes running for ten minutes after it (found 2026-12-17: the
+    # run stood still that long here). No server, no nodes kept: the build ends with dotnet.
+    $quiet = @{ 'UseSharedCompilation' = 'false'; 'MSBUILDDISABLENODEREUSE' = '1'; 'DOTNET_CLI_USE_MSBUILD_SERVER' = '0' }
+    foreach ($n in $quiet.Keys) { $keep[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $quiet[$n]) }
     try {
         $log = Join-Path $work $logName
         $all = @('run', '--project', (Join-Path $repo 'tools\Benchmix.Cli\Benchmix.Cli.csproj'), '-c', 'Release', '--') + $arguments
@@ -811,7 +821,7 @@ if (-not (Test-Path $long)) {
 
 Sh "rm -f '/sdcard/Download/Check Song.wav' '/sdcard/Download/Check Song (edit).wav' '/sdcard/Download/Check Song (edit).mp3' /sdcard/benchmix-ui.xml /sdcard/benchmix-shot.png" | Out-Null
 
-Sh 'settings put system user_rotation 0' | Out-Null
+Restore-Rotation
 $crash = A logcat -d -s 'AndroidRuntime:E' | Select-String -SimpleMatch 'FATAL EXCEPTION'
 if ($crash) { Check 'The app never crashed' $false 'a crash is in the log' }
 

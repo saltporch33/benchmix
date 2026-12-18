@@ -47,6 +47,19 @@ if ($Tablet -and -not (Test-Path (Join-Path $env:ANDROID_AVD_HOME 'bmx36tab.ini'
 function Listener([int]$port) {
     (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess
 }
+# Which of the two is running on our console port, read off the emulator's own command line ("adb emu"
+# only finds an emulator by an emulator-NNNN serial, so it cannot say for 127.0.0.1:5601).
+function RunningAvd {
+    $owner = Listener $ConsolePort
+    if (-not $owner) { return $null }
+    $command = "$((Get-CimInstance Win32_Process -Filter "ProcessId=$owner" -ErrorAction SilentlyContinue).CommandLine)"
+    $m = [regex]::Match($command, '-avd\s+"?(bmx36(tab)?)\b')
+    if ($m.Success) { return $m.Groups[1].Value } else { return '?' }
+}
+function StopOurs {
+    # The emulator on our console port, and our adb server, the way phone-stop.ps1 does it: never anything else.
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'phone-stop.ps1') | Out-Null
+}
 function Apart {
     # Our adb server must hold no connection to an emulator on the default ports, and the default
     # adb server (someone else's, if there is one) must hold none to ours.
@@ -73,8 +86,8 @@ if (-not (Apart)) {
 
 & $BmxAdb connect $Serial 2>$null | Out-Null
 if ("$(& $BmxAdb -s $Serial shell getprop sys.boot_completed 2>$null)".Trim() -eq '1') {
-    $running = "$(& $BmxAdb -s $Serial emu avd name 2>$null | Select-Object -First 1)".Trim()
-    if ($running -and $running -ne $Avd) { "The test $(if ($running -eq 'bmx36tab') { 'tablet' } else { 'phone' }) is running on these ports: phone-stop.ps1 first."; exit 1 }
+    $running = RunningAvd
+    if ($running -ne $Avd) { "$(if ($running -eq 'bmx36tab') { 'The test tablet' } elseif ($running -eq 'bmx36') { 'The test phone' } else { 'Something else' }) is running on these ports: phone-stop.ps1 first."; exit 1 }
     "already running ($Serial, $Avd)"; exit 0
 }
 
@@ -92,9 +105,7 @@ while ($waited -lt $TimeoutSeconds) {
     & $BmxAdb connect $Serial 2>$null | Out-Null
     if ("$(& $BmxAdb -s $Serial shell getprop sys.boot_completed 2>$null)".Trim() -eq '1') {
         if (-not (Apart)) {
-            & $BmxAdb -s $Serial emu kill 2>$null | Out-Null
-            Start-Sleep -Seconds 3
-            & $BmxAdb kill-server 2>$null | Out-Null
+            StopOurs
             'NOT APART: the two emulators could see each other. This one has been stopped; nothing else was touched.'
             exit 2
         }
