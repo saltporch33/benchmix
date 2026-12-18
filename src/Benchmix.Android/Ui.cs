@@ -77,8 +77,11 @@ internal static class Ui
     public static string Clock(double seconds, int decimals = 1)
     {
         if (seconds < 0) seconds = 0;
+        // Rounded to what is shown first, then split: 239.7 s is 4:00, not "3:60".
+        double scale = Math.Pow(10, Math.Max(0, decimals));
+        seconds = Math.Round(seconds * scale, MidpointRounding.AwayFromZero) / scale;
         int minutes = (int)(seconds / 60);
-        double rest = seconds - minutes * 60;
+        double rest = Math.Max(0, seconds - minutes * 60);
         string format = decimals <= 0 ? "00" : "00." + new string('0', decimals);
         return $"{minutes}:{rest.ToString(format, System.Globalization.CultureInfo.InvariantCulture)}";
     }
