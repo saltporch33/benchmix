@@ -31,6 +31,7 @@ internal sealed class TimelineView : View
     private readonly Paint _text = new(PaintFlags.AntiAlias);
     private readonly Paint _label = new(PaintFlags.AntiAlias);
     private readonly RectF _rect = new();
+    private readonly RectF _band = new();
 
     private float[] _min = new float[2048], _max = new float[2048], _points = new float[8192];
     private bool _fitWhenSized;
@@ -149,9 +150,11 @@ internal sealed class TimelineView : View
         int tracks = Math.Max(1, _editor?.TrackCount ?? 1);
         float top = (float)_layout.RulerBottom + gap;
         float room = Height - top - gap * tracks;
-        // At least 110 dp a lane, scrolling if the screen is short; on a tall screen, a tablet's, the
-        // lanes share all of the height, so the waves are as big as the room allows.
-        float lane = Math.Max(room / tracks, Ui.Dp(context, 110));
+        // The lanes share all of the height there is: on a tall screen, a tablet's, the waves are as
+        // big as the room allows; on a short one, a phone on its side, they are thinner, and both
+        // tracks still show. The timeline does not scroll up and down, so a lane given more than
+        // its share would put the other track out of reach (as a floor of 110 dp did on its side).
+        float lane = Math.Max(room / tracks, 1);
         for (int i = 0; i < tracks; i++)
         {
             _layout.Lanes.Add((top, top + lane));
@@ -362,15 +365,20 @@ internal sealed class TimelineView : View
 
             if (clip.Censor != CensorKind.None)
             {
-                // A censored clip (milestone 4): washed in red, and says how, where there is room.
+                // A censored clip (milestone 4): washed in red, with a solid red band along its top
+                // that shows on a clip as narrow as one word at Fit, and says how where there is room.
                 _fill.Color = Color.Argb(64, Ui.Censor.R, Ui.Censor.G, Ui.Censor.B);
                 canvas.DrawRoundRect(_rect, corner, corner, _fill);
+                _band.Set(_rect.Left, _rect.Top, _rect.Right, _rect.Top + Ui.Dp(context, 5));
+                _fill.Color = Ui.Censor;
+                canvas.DrawRoundRect(_band, corner, corner, _fill);
                 string how = clip.Censor == CensorKind.Reverse ? "Reversed" : "Muffled";
                 float pad = Ui.Dp(context, 5);
-                if (x1 - x0 > _text.MeasureText(how) + 2 * pad)
+                float shown = (float)Math.Max(x0, 0);      // the word goes where the clip is on screen, and only if it fits there
+                if (x1 - shown > _text.MeasureText(how) + 2 * pad)
                 {
                     _text.Color = Ui.Text;
-                    canvas.DrawText(how, (float)Math.Max(x0, 0) + pad, (float)bodyTop + _text.TextSize + pad / 2, _text);
+                    canvas.DrawText(how, shown + pad, _band.Bottom + _text.TextSize + pad / 2, _text);
                     _text.Color = Ui.Dim;
                 }
             }

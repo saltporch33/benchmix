@@ -40,6 +40,7 @@ public partial class MainActivity : Activity
     private TextView _title = null!, _clock = null!, _status = null!, _undoHint = null!;
     private Button _play = null!, _undo = null!, _redo = null!, _snap = null!, _select = null!, _loop = null!, _paste = null!;
     private LinearLayout _toolRows = null!;
+    private LinearLayout[] _buttonRows = null!;
 
     private NoisyReceiver? _noisy;
     private PlaybackFocus? _focus;
@@ -201,11 +202,9 @@ public partial class MainActivity : Activity
         looks.AddView(zoomIn, Ui.Spaced(this));
         looks.AddView(Ui.MakeButton(this, "Fit", () => _timeline.Fit()), Ui.Spaced(this));
 
-        _toolRows = new LinearLayout(this);
+        _toolRows = new LinearLayout(this) { Orientation = Orientation.Vertical };
         _toolRows.SetBackgroundColor(Ui.Panel);
-        _toolRows.AddView(tools);
-        _toolRows.AddView(several);
-        _toolRows.AddView(looks);
+        _buttonRows = new[] { tools, several, looks };
         ArrangeTools();
         var toolScroll = new HorizontalScrollView(this) { FillViewport = true, HorizontalScrollBarEnabled = false };
         toolScroll.SetBackgroundColor(Ui.Panel);
@@ -217,24 +216,38 @@ public partial class MainActivity : Activity
     }
 
     /// <summary>
-    /// The rows of buttons in one line where they all fit across the screen (a tablet, or a phone on
-    /// its side), stacked where they do not; on a phone on its side they stay in one line anyway,
-    /// scrolling, because height is what is short there.
+    /// The three rows of buttons, side by side as far as they fit across the window, the rest on
+    /// the next line: all in one line on a tablet on its side, two lines on a tablet upright, three
+    /// on a phone upright. A phone on its side keeps them in one line anyway, scrolling sideways
+    /// where they do not fit, because height is what is short there.
     /// </summary>
     private void ArrangeTools()
     {
-        int across = 0;
+        var metrics = Resources!.DisplayMetrics!;
+        var config = Resources.Configuration!;
+        int width = config.ScreenWidthDp > 0 ? (int)(config.ScreenWidthDp * metrics.Density) : metrics.WidthPixels;
+        width -= _root.PaddingLeft + _root.PaddingRight;          // the system's bars at the sides, when there are any
+        bool sideways = config.Orientation == Android.Content.Res.Orientation.Landscape
+                        && config.SmallestScreenWidthDp < 600;    // a phone on its side; a tablet is laid out by its width
         int unbounded = View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified);
-        for (int i = 0; i < _toolRows.ChildCount; i++)
+
+        foreach (var row in _buttonRows) (row.Parent as ViewGroup)?.RemoveView(row);
+        _toolRows.RemoveAllViews();
+        LinearLayout? line = null;
+        int used = 0;
+        foreach (var row in _buttonRows)
         {
-            var row = _toolRows.GetChildAt(i)!;
             row.Measure(unbounded, unbounded);
-            var margins = row.LayoutParameters as ViewGroup.MarginLayoutParams;
-            across += row.MeasuredWidth + (margins?.LeftMargin ?? 0) + (margins?.RightMargin ?? 0);
+            if (line is null || (!sideways && used > 0 && used + row.MeasuredWidth > width))
+            {
+                line = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                line.SetGravity(GravityFlags.CenterVertical);
+                _toolRows.AddView(line);
+                used = 0;
+            }
+            line.AddView(row);
+            used += row.MeasuredWidth;
         }
-        bool fits = across <= Resources!.DisplayMetrics!.WidthPixels;
-        bool sideways = Resources.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape;
-        _toolRows.Orientation = fits || sideways ? Orientation.Horizontal : Orientation.Vertical;
     }
 
     /// <summary>Censor (milestone 4): how to hide the words of what is selected, or put them back.</summary>

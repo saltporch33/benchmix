@@ -138,15 +138,18 @@ landed on, for good.
 | Carry several | Press and hold one of several selected clips: they all go, by the same frames. On one track they can go onto the other; across both they stay on theirs. With Select on, holding a clip not yet selected adds it first. | 3 |
 
 The − and + buttons are there because a pinch could not be tried before the app was on a real
-phone, and without a way to zoom no cut can be placed. The buttons sit in three rows —
-▶ ↩ Split Delete Repeat; Select Copy Cut Paste Censor; Snap Loop − + Fit — and in one line wherever
-they all fit across the screen (a tablet either way up, in practice) or the phone is on its side,
-where the line scrolls sideways what does not fit.
+phone, and without a way to zoom no cut can be placed. The buttons come in three rows —
+▶ ↩ Split Delete Repeat; Select Copy Cut Paste Censor; Snap Loop − + Fit — set side by side as far
+as they fit across the window: one line on a tablet on its side, two on a tablet upright (the
+first two rows, then the third), three on a phone upright. A phone on its side keeps them in one
+line, which scrolls sideways where it does not fit: there, height is what is short.
 
 **Phones and tablets** (his words, 2026-12-17: *"should be phone and tablet friendly."*). The app
 turns with the screen without starting again, and lays itself out by the room it has: the two
-lanes share all of the height left over (at least 110 dp each, scrolling below that), and the
-button rows go into one line when they fit across. Checked on a hidden tablet as well as the
+lanes share all of the height left over, thinner on a phone on its side, so both tracks always
+show (the timeline does not scroll up and down; until 1.2.0 a lane was never under 110 dp, which
+put track 2 below the screen on a phone on its side), and the button rows go side by side as far
+as they fit across. Checked on a hidden tablet as well as the
 hidden phone: `phone-start.ps1 -Tablet` (2560 x 1600 at 320 dpi, 1280 x 800 dp), and
 `phone-check.ps1 -Rotation 0` and `-Rotation 1` for its two ways up.
 
