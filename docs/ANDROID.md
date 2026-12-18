@@ -318,14 +318,17 @@ First green run 2026-12-18 (`6774fab`): 515 + 88 tests with none failed (7 skipp
 need his songs: `EndToEndTests`, `StemTests`, `StemSplitTests`, which run only on the PC); the
 self-check 10 of 10 on phone and tablet; all 36 touch checks on the phone and on the tablet both
 ways up. What GitHub's 4-core machines changed:
-- **"Play runs in real time" is judged against the device's own sound**, read off the output's count
-  of frames played (`dumpsys media.audio_flinger`), as well as its clock. Against the clock alone
-  the hidden devices read 0.86x to 0.90x there; the sound ran at 1.00x and the drawn playhead
-  behind it. The CI emulator draws at 30 Hz (`hw.lcd.vsync`), not 60; since then the phone reads
-  0.99x of the sound's pace and the tablet 0.93x (bound 0.9). The tablet's lag is the machine's,
-  as far as can be told (1.0x on the PC), but it is a measurement nobody has made on a real tablet.
+- **"Play runs in real time" is judged against the device's own sound**: the pace of the output
+  that is playing the app's track, read off its count of frames written (`dumpsys
+  media.audio_flinger`, the output with an active track). On GitHub's machines that output itself
+  runs at 0.91x to 0.97x of real time, and the playhead keeps its pace with no dropouts; against
+  the clock alone it read 0.86x to 0.99x and failed about half the runs. On the PC it always
+  passed against the clock alone.
+  The CI emulator draws at 30 Hz (`hw.lcd.vsync`), not 60.
 - **The picker is given time to list a just-pushed song** (`Pick-Song` in `phone-check.ps1`): on a
-  device booted a minute before, Downloads did not show it at first.
+  device booted a minute before, Downloads did not show it at first. **The Save box is always sent
+  to Downloads** (`Save-In-Downloads`): on a fresh tablet it opened on Recent, where Save does nothing,
+  with "Downloads" already on screen in the list of places beside it.
 - **One self-check at a time, app-wide** (`MainActivity.Check.cs`): one tablet run had two exports'
   files go missing mid-check, as if a second self-check had cleared the folder under the first.
 

@@ -126,6 +126,16 @@ function Sound-Clock {
     if ($played.Count -eq 0) { return $null }
     [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played; Ours = $ours }
 }
+# The Save box opens where a file was last saved, or on Recent, where nothing can be saved: it is
+# always sent to Downloads before Save is tapped. On a tablet the list of places stays open beside
+# the files, so the word "Downloads" on screen does not mean the box is there (found on GitHub's
+# machines, 2026-12-18: Save tapped on Recent, and no file).
+function Save-In-Downloads {
+    if (Tap-Text @('Show roots') 3) { Start-Sleep -Milliseconds 800 }
+    Tap-Text @('Downloads') 5 | Out-Null
+    Start-Sleep -Seconds 1
+    return (Tap-Text @('SAVE', 'Save'))
+}
 # Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
 function Announce([string]$path) {
     Sh "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file://$($path -replace ' ', '%20')'" | Out-Null
@@ -446,7 +456,7 @@ Start-Sleep -Milliseconds 4000
 $b = Trace
 $c2 = Sound-Clock
 $speed = if ($a -and $b -and $b.At -gt $a.At) { ($b.Playhead - $a.Playhead) / ($b.At - $a.At).TotalSeconds } else { 0 }
-$sound = 0; $which = 'the fastest output'
+$sound = 0.0; $which = 'the fastest output'     # 0.0, not 0: with an int first, [Math]::Max rounds 0.91 to 1
 if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
     $keys = @($c2.Played.Keys | Where-Object { $c1.Played.ContainsKey($_) })
     $mine = @($keys | Where-Object { $c2.Ours.ContainsKey($_) })
@@ -505,12 +515,7 @@ if (Tap-Text @('More')) {
             Start-Sleep -Seconds 2
             Tap-Text @('Save on phone', 'SAVE ON PHONE') | Out-Null
             Start-Sleep -Seconds 2
-            # The Save box opens where a file was last saved, or nowhere; make it Downloads.
-            $screen = Screen
-            if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
-                if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-            }
-            $exported = Tap-Text @('SAVE', 'Save')
+            $exported = Save-In-Downloads
         }
     }
 }
@@ -552,11 +557,7 @@ function Export-To-Phone([string]$formatText, [string]$phoneName, [string]$local
     if (-not (Tap-Text @('Export', 'EXPORT'))) { return $null }
     if (-not (Tap-Text @('Save on phone', 'SAVE ON PHONE') 40)) { return $null }
     Start-Sleep -Seconds 2
-    $screen = Screen
-    if (-not ((Find $screen 'Files in Downloads') -or (Find $screen 'Downloads'))) {
-        if (Tap-Text @('Show roots')) { Start-Sleep -Milliseconds 800; Tap-Text @('Downloads') | Out-Null; Start-Sleep -Seconds 1 }
-    }
-    if (-not (Tap-Text @('SAVE', 'Save'))) { return $null }
+    if (-not (Save-In-Downloads)) { return $null }
     $saved = $false
     for ($i = 0; $i -lt 30 -and -not $saved; $i++) {
         Start-Sleep -Milliseconds 700
