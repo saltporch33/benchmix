@@ -110,18 +110,21 @@ function Pick-Song([string]$name) {
     return $false
 }
 # What the device's sound output has played, in seconds per output, and the device's clock when it
-# was read: each output's own count of frames written, from the sound system's dump.
+# was read: each output's own count of frames written, from the sound system's dump. An output that
+# lists one of the app's tracks is marked as the app's: that is the sound the playhead must keep to.
 function Sound-Clock {
+    $appPid = "$(Sh "pidof $Pkg")".Trim()
     $lines = @(Sh 'date +%s%N; dumpsys media.audio_flinger')
     if ($lines.Count -lt 2 -or "$($lines[0])".Trim() -notmatch '^\d+$') { return $null }
-    $played = @{}; $thread = $null; $rate = 0
+    $played = @{}; $ours = @{}; $thread = $null; $rate = 0
     foreach ($l in $lines) {
         if ($l -match '^\s*Output thread (0x[0-9a-fA-F]+)') { $thread = $Matches[1]; $rate = 0 }
         elseif ($thread -and $l -match '^\s*Sample rate: (\d+) Hz') { $rate = [int]$Matches[1] }
         elseif ($thread -and $rate -gt 0 -and $l -match '^\s*Frames written: (\d+)') { $played[$thread] = [double]$Matches[1] / $rate }
+        elseif ($thread -and $appPid -match '^\d+$' -and $l -match "(^|\s)$appPid/\d+(\s|$)") { $ours[$thread] = $true }
     }
     if ($played.Count -eq 0) { return $null }
-    [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played }
+    [pscustomobject]@{ At = [double]"$($lines[0])".Trim() / 1e9; Played = $played; Ours = $ours }
 }
 # Asks Android to list a file just pushed, so the picker need not wait for it to notice by itself.
 function Announce([string]$path) {
@@ -443,15 +446,18 @@ Start-Sleep -Milliseconds 4000
 $b = Trace
 $c2 = Sound-Clock
 $speed = if ($a -and $b -and $b.At -gt $a.At) { ($b.Playhead - $a.Playhead) / ($b.At - $a.At).TotalSeconds } else { 0 }
-$sound = 0
+$sound = 0; $which = 'the fastest output'
 if ($c1 -and $c2 -and $c2.At -gt $c1.At) {
-    foreach ($k in $c2.Played.Keys) { if ($c1.Played.ContainsKey($k)) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) } }
+    $keys = @($c2.Played.Keys | Where-Object { $c1.Played.ContainsKey($_) })
+    $mine = @($keys | Where-Object { $c2.Ours.ContainsKey($_) })
+    if ($mine.Count -gt 0) { $keys = $mine; $which = "the app's output" }
+    foreach ($k in $keys) { $sound = [Math]::Max($sound, ($c2.Played[$k] - $c1.Played[$k]) / ($c2.At - $c1.At)) }
 }
 $window = if ($a -and $b) { ($b.At - $a.At).TotalSeconds } else { 0 }
 $drops = if ($a -and $b -and $a.Underruns -ge 0) { "; the app's output ran dry $($b.Underruns - $a.Underruns) times meanwhile" } else { '' }
 if ($sound -gt 0.5) {
     $pace = $speed / $sound
-    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace{4}" -f $speed, $window, $sound, $pace, $drops)
+    Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $pace -gt 0.9 -and $pace -lt 1.1) ("the playhead {0:0.00}x real time over {1:0.0}s; the device's sound ({5}) {2:0.00}x real time; so the playhead kept {3:0.00}x the sound's pace{4}" -f $speed, $window, $sound, $pace, $drops, $which)
 } else {
     Check 'Play runs in real time' ($a.Playing -and $b.Playing -and $speed -gt 0.9 -and $speed -lt 1.1) ("{0:0.00}x over {1:0.0}s (the device's sound clock could not be read)" -f $speed, $window)
 }
