@@ -21,6 +21,7 @@ internal static class Ui
     public static readonly Color Playhead = Color.ParseColor("#F5C518");
     public static readonly Color Snap = Color.ParseColor("#12A594");
     public static readonly Color Loop = Color.ParseColor("#46A758");
+    public static readonly Color Censor = Color.ParseColor("#E5484D");
     public static readonly Color Text = Color.ParseColor("#E6E9EF");
     public static readonly Color Dim = Color.ParseColor("#8B94A5");
     public static readonly Color Button = Color.ParseColor("#2A2F3A");
@@ -76,8 +77,11 @@ internal static class Ui
     public static string Clock(double seconds, int decimals = 1)
     {
         if (seconds < 0) seconds = 0;
+        // Rounded to what is shown first, then split: 239.7 s is 4:00, not "3:60".
+        double scale = Math.Pow(10, Math.Max(0, decimals));
+        seconds = Math.Round(seconds * scale, MidpointRounding.AwayFromZero) / scale;
         int minutes = (int)(seconds / 60);
-        double rest = seconds - minutes * 60;
+        double rest = Math.Max(0, seconds - minutes * 60);
         string format = decimals <= 0 ? "00" : "00." + new string('0', decimals);
         return $"{minutes}:{rest.ToString(format, System.Globalization.CultureInfo.InvariantCulture)}";
     }

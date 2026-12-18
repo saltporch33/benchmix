@@ -25,7 +25,7 @@ $apk = Get-ChildItem (Join-Path $tools 'b\publish') -Recurse -Filter '*-Signed.a
 if (-not $apk) { Write-Host 'No signed APK: scripts\android\build-apk.ps1 first.'; exit 1 }
 if (-not $env:OneDrive -or -not (Test-Path $env:OneDrive)) { Write-Host 'OneDrive is not set up on this PC, so there is no pick-up folder to copy to.'; exit 1 }
 
-$name = "Benchmix-android-v$Version$(if ($Build -gt 1) { ".$Build" }).apk"
+$name = "Benchmix-android-v$Version$(if ($Build -gt 1 -and $Version -match '^\d{4}\.\d\d\.\d\d') { ".$Build" }).apk"     # as build-apk.ps1 names it
 $pickup = Join-Path $env:OneDrive 'Benchmix Android'
 $releases = Join-Path $repo 'releases'
 New-Item -ItemType Directory -Force $pickup, $releases | Out-Null

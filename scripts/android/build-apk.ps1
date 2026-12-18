@@ -16,6 +16,10 @@
     Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\android\build-apk.ps1 [-Version 1.1.0-beta] [-Build 1] [-Quick]
             -Version: the three-part number the app shows, "-beta" while it is being tried out
             (the app shows "1.1.0 beta"). Dated versions (2026.12.05) were used until 2026-12-17.
+            -Build: the build of the day, the last two digits of the version code. A second release
+            on the same day needs -Build 2, or its code is the first one's (1.1.0-beta and the
+            first 1.2.0-beta build were both 26121701). It is added to the name ("2026.12.05.2")
+            only for a dated version; a three-part version keeps its name.
             -Quick: the test phone's processor only and no ahead-of-time compile. For trying a
             change on the hidden phone; never an APK to hand over.
     Prints: the path of the signed APK on its last line.
@@ -68,11 +72,12 @@ if (-not (Test-Path $keystore)) {
 # still comes from the day it was built, so it keeps climbing above the dated builds' 2512xxxx.
 $stamp = if ($Version -match '^\d{4}\.\d\d\.\d\d') { [datetime]::ParseExact($Version.Substring(0, 10), 'yyyy.MM.dd', $null) } else { Get-Date }
 $code = [int]($stamp.ToString('yyMMdd')) * 100 + [Math]::Min(99, [Math]::Max(1, $Build))
+$shown = "$Version$(if ($Build -gt 1 -and $Version -match '^\d{4}\.\d\d\.\d\d') { ".$Build" })"
 
 $buildArgs = @('publish', $project, '-c', 'Release', '-nologo', '-v', 'q', '-nodeReuse:false',
     '-p:UseSharedCompilation=false',
     "-p:AndroidSdkDirectory=$env:ANDROID_HOME", "-p:JavaSdkDirectory=$env:JAVA_HOME",
-    "-p:ApplicationDisplayVersion=$Version$(if ($Build -gt 1) { ".$Build" })", "-p:ApplicationVersion=$code",
+    "-p:ApplicationDisplayVersion=$shown", "-p:ApplicationVersion=$code",
     '-p:AndroidKeyStore=true', "-p:AndroidSigningKeyStore=$keystore", '-p:AndroidSigningKeyAlias=benchmix',
     "-p:AndroidSigningStorePass=file:$passFile", "-p:AndroidSigningKeyPass=file:$passFile")
 if ($Quick) { $buildArgs += '-p:RuntimeIdentifiers=android-x64', '-p:RunAOTCompilation=false' }
@@ -153,6 +158,6 @@ foreach ($dll in $packed) {
 if ($carriers.Count -gt 0) { Write-Host "user-folder   FAIL  found in: $($carriers -join '; ')"; exit 1 }
 Write-Host "user-folder   PASS  nothing in the APK ($entries entries) or its $($packed.Count) packed assemblies holds $env:USERPROFILE or the user name"
 
-Write-Host ("built         {0:N1} MB, version {1} (code {2})" -f ($apk.Length / 1MB), "$Version$(if ($Build -gt 1) { ".$Build" })", $code)
+Write-Host ("built         {0:N1} MB, version {1} (code {2})" -f ($apk.Length / 1MB), $shown, $code)
 Write-Host $apk.FullName
 exit 0

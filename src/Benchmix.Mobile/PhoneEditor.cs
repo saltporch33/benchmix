@@ -26,7 +26,7 @@ public interface IPhoneOutput
 /// <summary>One clip as the timeline draws it and as a touch finds it.</summary>
 public sealed record ClipVisual(
     Guid Id, int TrackIndex, double StartSeconds, double EndSeconds, long SourceStartFrame, long LengthFrames,
-    AudioClip? Audio, bool Selected, bool Muted, double CrossfadeSeconds);
+    AudioClip? Audio, bool Selected, bool Muted, double CrossfadeSeconds, CensorKind Censor = CensorKind.None);
 
 /// <summary>
 /// The two ends a loop is dragged by (milestone 3): the outer ends of the run of repeats the one
@@ -388,7 +388,7 @@ public sealed class PhoneEditor : IDisposable
                 TimelineEditor.TimelineSecondsOfFrame(track, start + length, Session),
                 TimelineEditor.SourceStartFrameOf(c, Session), length,
                 Session.AudioFor(c), _selected.Contains(c.Id), c.Muted,
-                TimelineEditor.CrossfadeAt(track, c, Session)));
+                TimelineEditor.CrossfadeAt(track, c, Session), CensorOf(c)));
         }
         return list;
     }
@@ -846,6 +846,115 @@ public sealed class PhoneEditor : IDisposable
             ActiveTrack = Session.Project.Tracks.IndexOf(track);
         }
         return After(result);
+    }
+
+    // ---------------------------------------------------------------- censoring (milestone 4)
+
+    private readonly Dictionary<string, CensorInfo?> _censorInfo = new(StringComparer.OrdinalIgnoreCase);
+
+    private CensorInfo? CensorInfoOf(ClipModel clip)
+    {
+        if (!_censorInfo.TryGetValue(clip.SourcePath, out var info))
+            _censorInfo[clip.SourcePath] = info = Censor.InfoOf(clip.SourcePath);
+        return info;
+    }
+
+    /// <summary>How a clip's words are hidden, if they are.</summary>
+    public CensorKind CensorOf(ClipModel clip) => CensorInfoOf(clip)?.Kind ?? CensorKind.None;
+
+    /// <summary>True when one of the selected clips is censored, so Censor can offer to put the words back.</summary>
+    public bool SelectionHasCensored => SelectedPairs().Any(p => CensorOf(p.Clip) != CensorKind.None);
+
+    /// <summary>
+    /// Censor on the selected clips: reverses or muffles each one's stretch of the song, or with
+    /// <see cref="CensorKind.None"/> puts the song's own words back. A clip already censored the
+    /// other way is redone from the song, never from the censored sound. One undo step; the clips
+    /// stay where they are, and stay selected. Split either side of a word first to make it a clip.
+    /// </summary>
+    public async Task<EditResult> CensorSelectionAsync(CensorKind kind)
+    {
+        if (Refused() is { } no) return no;
+        var picked = SelectedPairs();
+        if (picked.Count == 0)
+            return Say(EditResult.No("Tap a clip first, then Censor. Split either side of a word to make it a clip of its own."));
+
+        // Where each clip's words are in the song, before anything changes.
+        var plans = new List<(ClipModel Clip, string Song, long Start, long End, bool Mapped)>();
+        foreach (var (_, clip) in picked)
+        {
+            long start = TimelineEditor.SourceStartFrameOf(clip, Session);
+            long end = start + TimelineEditor.LengthFramesOf(clip, Session);
+            if (end <= start) continue;
+            if (CensorInfoOf(clip) is { } info)
+            {
+                if (info.Kind == kind) continue;
+                var (s, e) = info.ToOriginal(start, end);
+                plans.Add((clip, info.OriginalPath, s, e, true));
+            }
+            else if (kind != CensorKind.None) plans.Add((clip, clip.SourcePath, start, end, false));
+        }
+        if (plans.Count == 0)
+            return Say(EditResult.No(kind switch
+            {
+                CensorKind.None => "Those words are not censored.",
+                CensorKind.Reverse => "Already reversed.",
+                _ => "Already muffled.",
+            }));
+        if (kind != CensorKind.None && plans.Any(p => (p.End - p.Start) > Censor.LongestSeconds * Session.SampleRate))
+            return Say(EditResult.No($"Censor is for a word or a line: split the clip down to under {Censor.LongestSeconds:0} seconds first."));
+
+        // The new sounds are written and loaded before the project changes, so a failure leaves it as it was.
+        var to = new List<(ClipModel Clip, string Path, long Start, long End, long Shift)>();
+        try
+        {
+            foreach (var p in plans)
+            {
+                var song = await Session.EnsureAudioAsync(p.Song);
+                long from = p.Start, upTo = p.End, shift = 0;
+                if (p.Mapped)
+                {
+                    // A censored clip trimmed outwards into its handles can reach, place for place,
+                    // before the song's first frame or past its last (a reversed file's handles are
+                    // the other way round). There is no song there: the clip loses that part, and
+                    // the rest of its words stay on the frames they were on.
+                    if (from < 0) { shift = -from; from = 0; }
+                    upTo = Math.Min(upTo, song.FrameCount);
+                }
+                if (upTo > song.FrameCount) return Say(EditResult.No("That song's file is shorter than the clip, so it cannot be censored."));
+                if (upTo <= from) return Say(EditResult.No("That clip holds none of the song's words, so there is nothing to censor or put back."));
+                if (kind == CensorKind.None) { to.Add((p.Clip, p.Song, from, upTo, shift)); continue; }
+                var (path, info) = await Task.Run(() => Censor.Write(song, from, upTo, kind, Censor.FolderFor(ProjectPath)));
+                _censorInfo[path] = info;
+                await Session.EnsureAudioAsync(path);
+                to.Add((p.Clip, path, info.MiddleStart, info.MiddleStart + (upTo - from), shift));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ClipLoadException)
+        {
+            return Say(EditResult.No("The censored sound could not be saved on the phone: " + e.Message));
+        }
+        if (Refused() is { } late) return late;     // a hold began while the sound was being written
+
+        int n = to.Count;
+        string what = kind switch { CensorKind.Reverse => "reverse", CensorKind.Muffle => "muffle", _ => "uncensor" };
+        PushUndo(n == 1 ? $"{what} clip" : $"{what} {n} clips");
+        foreach (var (clip, path, start, end, shift) in to)
+        {
+            if (shift > 0) clip.TrackStartSeconds = TimelineEditor.SecondsOf(TimelineEditor.StartFrameOf(clip, Session) + shift, Session);
+            clip.SourcePath = path;
+            clip.SourceStartSeconds = Session.FramesToSeconds(start);
+            clip.SourceEndSeconds = Session.FramesToSeconds(end);
+        }
+        foreach (var track in picked.Select(p => p.Track).Distinct()) Session.Apply(track);
+
+        string clips = n == 1 ? "the clip" : $"{n} clips";
+        string message = kind switch
+        {
+            CensorKind.Reverse => $"Reversed {clips}. Censor again to muffle instead, or to put the words back.",
+            CensorKind.Muffle => $"Muffled {clips}. Censor again to reverse instead, or to put the words back.",
+            _ => $"Put the words back in {clips}.",
+        };
+        return After(new EditResult(true, message));
     }
 
     /// <summary>Holds the clips as they lie. False when none of them can be copied (their song is missing).</summary>

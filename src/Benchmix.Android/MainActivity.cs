@@ -40,6 +40,7 @@ public partial class MainActivity : Activity
     private TextView _title = null!, _clock = null!, _status = null!, _undoHint = null!;
     private Button _play = null!, _undo = null!, _redo = null!, _snap = null!, _select = null!, _loop = null!, _paste = null!;
     private LinearLayout _toolRows = null!;
+    private LinearLayout[] _buttonRows = null!;
 
     private NoisyReceiver? _noisy;
     private PlaybackFocus? _focus;
@@ -183,6 +184,7 @@ public partial class MainActivity : Activity
         several.AddView(Ui.MakeButton(this, "Cut", () => { if (!_busy) _editor?.CutSelection(); }), Ui.Spaced(this));
         _paste = Ui.MakeButton(this, "Paste", () => { if (!_busy) _editor?.Paste(); });
         several.AddView(_paste, Ui.Spaced(this));
+        several.AddView(Ui.MakeButton(this, "Censor", ShowCensor, "Censor the selected clip"), Ui.Spaced(this));
 
         // Zoom has buttons as well as the pinch: a pinch cannot be tried before the app is on a real
         // phone, and without a way to zoom no cut could be placed.
@@ -200,11 +202,9 @@ public partial class MainActivity : Activity
         looks.AddView(zoomIn, Ui.Spaced(this));
         looks.AddView(Ui.MakeButton(this, "Fit", () => _timeline.Fit()), Ui.Spaced(this));
 
-        _toolRows = new LinearLayout(this);
+        _toolRows = new LinearLayout(this) { Orientation = Orientation.Vertical };
         _toolRows.SetBackgroundColor(Ui.Panel);
-        _toolRows.AddView(tools);
-        _toolRows.AddView(several);
-        _toolRows.AddView(looks);
+        _buttonRows = new[] { tools, several, looks };
         ArrangeTools();
         var toolScroll = new HorizontalScrollView(this) { FillViewport = true, HorizontalScrollBarEnabled = false };
         toolScroll.SetBackgroundColor(Ui.Panel);
@@ -215,9 +215,66 @@ public partial class MainActivity : Activity
         _root.AddView(_editorScreen);
     }
 
+    /// <summary>
+    /// The three rows of buttons, side by side as far as they fit across the window, the rest on
+    /// the next line: all in one line on a tablet on its side, two lines on a tablet upright, three
+    /// on a phone upright. A phone on its side keeps them in one line anyway, scrolling sideways
+    /// where they do not fit, because height is what is short there.
+    /// </summary>
     private void ArrangeTools()
-        => _toolRows.Orientation = Resources!.Configuration!.Orientation == Android.Content.Res.Orientation.Landscape
-            ? Orientation.Horizontal : Orientation.Vertical;
+    {
+        var metrics = Resources!.DisplayMetrics!;
+        var config = Resources.Configuration!;
+        int width = config.ScreenWidthDp > 0 ? (int)(config.ScreenWidthDp * metrics.Density) : metrics.WidthPixels;
+        width -= _root.PaddingLeft + _root.PaddingRight;          // the system's bars at the sides, when there are any
+        bool sideways = config.Orientation == Android.Content.Res.Orientation.Landscape
+                        && config.SmallestScreenWidthDp < 600;    // a phone on its side; a tablet is laid out by its width
+        int unbounded = View.MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified);
+
+        foreach (var row in _buttonRows) (row.Parent as ViewGroup)?.RemoveView(row);
+        _toolRows.RemoveAllViews();
+        LinearLayout? line = null;
+        int used = 0;
+        foreach (var row in _buttonRows)
+        {
+            row.Measure(unbounded, unbounded);
+            if (line is null || (!sideways && used > 0 && used + row.MeasuredWidth > width))
+            {
+                line = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                line.SetGravity(GravityFlags.CenterVertical);
+                _toolRows.AddView(line);
+                used = 0;
+            }
+            line.AddView(row);
+            used += row.MeasuredWidth;
+        }
+    }
+
+    /// <summary>Censor (milestone 4): how to hide the words of what is selected, or put them back.</summary>
+    private void ShowCensor()
+    {
+        var editor = _editor;
+        if (editor is null || _busy) return;
+        if (editor.SelectedIds.Count == 0) { _ = CensorAsync(editor, CensorKind.Reverse); return; }   // says to tap a clip first
+        var items = new List<(string Text, CensorKind Kind)>
+        {
+            ("Reverse (play it backwards)", CensorKind.Reverse),
+            ("Muffle (as if through a wall)", CensorKind.Muffle),
+        };
+        if (editor.SelectionHasCensored) items.Add(("Put the words back", CensorKind.None));
+        int n = editor.SelectedIds.Count;
+        new AlertDialog.Builder(this)
+            .SetTitle(n == 1 ? "Censor the clip" : $"Censor {n} clips")!
+            .SetItems(items.Select(i => i.Text).ToArray(), (_, e) => _ = CensorAsync(editor, items[e.Which].Kind))!
+            .Show();
+    }
+
+    private async Task CensorAsync(PhoneEditor editor, CensorKind kind)
+    {
+        _busy = true;
+        try { await editor.CensorSelectionAsync(kind); }
+        finally { _busy = false; RefreshAll(); }
+    }
 
     public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
     {
@@ -524,7 +581,7 @@ public partial class MainActivity : Activity
         var clips = new List<string>();
         for (int t = 0; t < editor.TrackCount; t++)
             foreach (var c in editor.ClipsOn(t))
-                clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}"));
+                clips.Add(System.FormattableString.Invariant($"{t}:{c.StartSeconds:0.#####}-{c.EndSeconds:0.#####}{(c.Selected ? "*" : "")}{(c.CrossfadeSeconds > 0 ? "x" : "")}{(c.Censor == CensorKind.Reverse ? "r" : c.Censor == CensorKind.Muffle ? "m" : "")}"));
         var tracks = Enumerable.Range(0, editor.TrackCount).Select(t => editor.TrackInfo(t))
                                .Select(t => $"{t.Index}:{(t.Muted ? "M" : "")}{(t.Soloed ? "S" : "")}{(t.Heard ? "" : "-")}");
         var modes = new List<string>();

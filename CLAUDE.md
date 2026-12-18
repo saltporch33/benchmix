@@ -371,8 +371,9 @@ Nothing is attributed to the owner unless quoted verbatim with a date. Keep that
 ## The phone app
 
 Benchmix for Android (2026-12-02): a cut-and-splice editor for one song at a time, standalone, for
-his phone. `docs/ANDROID.md` says how it is built. Four milestones; 1, 2 and 3 are built (2 on
-2026-12-05, with the fixes from his report on 1; 3 on 2026-12-17). **Do not wait for his report on
+his phone **and tablet** (his words, 2026-12-17: *"should be android. Also, should be phone and
+tablet friendly."*). `docs/ANDROID.md` says how it is built. Four milestones, all built (2 on
+2026-12-05, with the fixes from his report on 1; 3 and 4 on 2026-12-17). **Do not wait for his report on
 one milestone before building the next** (changed 2026-12-17; until then each milestone waited).
 His words that day: *"you shjould be adopting a persona treating me as your paying customer, and
 being proactive about building this app."* Fold his report on a beta into the next one when it comes.
@@ -380,6 +381,10 @@ being proactive about building this app."* Fold his report on a beta into the ne
 - **Releases are numbered in three parts from 2026-12-17**, one sequence for PC and phone: 1.0 is
   the PC's v2026.10.29.7, and milestone 3 is `1.1.0-beta` (the app shows "1.1.0 beta"). The
   APK's version code is still the build date (`yyMMddNN`), so it stays above the dated builds'.
+  **A second release on the same day needs `-Build 2`** (and so on) for both `build-apk.ps1` and
+  `release-apk.ps1`: the code changes, a three-part name does not (1.2.0-beta is 26121702).
+- **The timeline does not scroll up and down.** The lanes share whatever height there is; a floor
+  on a lane's height puts track 2 off the screen on a phone on its side (1.1.0 did, at 110 dp).
 - **Select on the phone is the desktop's Ctrl+click, and Snap off is its Ctrl** — for a loop as for
   a move (whole repeats with Snap on, a part-repeat with it off). Copy, Paste, Repeat, a group carry
   and Loop are `SectionSelection`, `TimelineEditor`, `GroupMove` and `LoopDrag` as they are.
@@ -412,6 +417,12 @@ being proactive about building this app."* Fold his report on a beta into the ne
 - **A phone project always has two tracks**: the song's and an empty "Track 2" (his item 8). One
   made before milestone 2 gets the second when opened, with no undo step. S is the desktop's plain
   click (only that track): there is no Ctrl.
+- **Censoring changes no engine code** (milestone 4): a censored clip points at its own WAV in the
+  project's `censored` folder (with a `.json` saying where in the song it came from), as a clip
+  pasted from another song points at that song. Those files are not strays. Do not "move it into
+  the engine" as an effect: one signal path, and Engine and Core stay the desktop's.
+- **Every phone change is checked on the hidden tablet too** (`phone-start.ps1 -Tablet`,
+  `phone-check.ps1 -Rotation 0` and `1`), only one of phone and tablet running at a time.
 - **`<song>.decoded.wav` beside a song in a phone project is not a stray file.** It is the decoder's
   own output, written the first time the song opens and read every time after
   (`Platform/DecodedCopy`); without it a project took about twenty seconds to reopen (his report,
@@ -461,14 +472,18 @@ powershell -ExecutionPolicy Bypass -File scripts/android/build-apk.ps1          
 powershell -ExecutionPolicy Bypass -File scripts/android/phone-start.ps1
 powershell -ExecutionPolicy Bypass -File scripts/android/phone-run.ps1 -SelfCheck   # VERDICT PASS
 powershell -ExecutionPolicy Bypass -File scripts/android/phone-check.ps1        # every check, through real touches
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-stop.ps1
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-start.ps1 -Tablet    # the hidden tablet, then the same two:
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-check.ps1 -Rotation 0   # landscape
+powershell -ExecutionPolicy Bypass -File scripts/android/phone-check.ps1 -Rotation 1   # portrait
 ```
 
 A change to Engine or Core needs the desktop's gates as well. Still unproven about the phone app,
 and to be said so:
 
 - **Nobody has heard it.** The test phone has no sound hardware; every claim is a measurement.
-- **Milestone 1 went through his test on his phone** (2026-12-05); **milestones 2 and 3 have not
-  been on it.** Whether his MP3 decoder takes many frames a packet, and what an export sent to the OneDrive
+- **Milestone 1 went through his test on his phone** (2026-12-05); **milestones 2, 3 and 4 have not
+  been on it**, and no real tablet has run it. Whether his MP3 decoder takes many frames a packet, and what an export sent to the OneDrive
   app does, are found there. The test phone is an Intel emulator with no OneDrive.
 - The two-finger zoom on a device, a long file, Bluetooth, and how any gesture feels.
 - **The test phone's playback clock ran slow on 2026-12-05** (0.75 to 0.83 times real time, the

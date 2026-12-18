@@ -1694,6 +1694,58 @@ name, folder path or e-mail address.
 **Not verified.** Anything by ear. Milestone 2 or 3 on his phone; how Select, Loop and the green
 handles feel under a finger.
 
+## 2026-12-17 — Benchmix for Android, milestone 4 and tablets (1.2.0 beta)
+
+Censor (a clip's words reversed or muffled, and put back) and layouts for tablets, his words that
+day: *"should be phone and tablet friendly."* Released as `v1.2.0-beta` from c7fab02.
+
+**The desktop.** No file in Engine or Core changed. `dotnet test`: 515 + 88 passed, 0 failed,
+0 skipped, on the PC, on c7fab02.
+
+**The phone's logic, on the PC.** `tests/Benchmix.Mobile.Tests`, 88 tests; 10 in `CensorTests`.
+Two of them are regressions from a review of the first milestone 4 commit: a reversed file's
+handles are the other way round, so a reversed word trimmed outwards into them maps, place for
+place, to before the song's first frame or past its last. Put back, the first made a clip that read
+from before 0:00 (its words 0.25 s early, its end cut short); the second was refused. Both failed
+on 9013a36 and pass since 0c90f40.
+
+**Compile check.** `tools/Benchmix.Android.CompileCheck`: 0 errors.
+
+**The hidden test phone and the hidden test tablet.** `phone-start.ps1 -Tablet` made the tablet
+("bmx36tab", 2560 x 1600 at 320 dpi, Android 16) from the phone's own system image, the first time it
+ran. On the first build (9013a36): the phone's self-check 10 of 10 and `phone-check.ps1` 36 of 36,
+4 of them new (Censor > Reverse, > Muffle, > Put the words back, and Undo). On the fixes, built
+quick: the tablet's self-check 10 of 10, and 36 of 36 on it sideways and upright. On the APK
+released (`build-apk.ps1 -Version 1.2.0-beta -Build 2` from c7fab02, version code 26121702,
+15,108,548 bytes, SHA-256 ff719d2c…6915f, signed with the usual key, fab924c6…ac378): the tablet's
+self-check 10 of 10, 36 of 36 sideways and 36 of 36 upright; the phone's self-check 10 of 10 and
+36 of 36. The APK's 76 entries and 44 unpacked assemblies hold no user folder, user or computer
+name, personal detail or e-mail address; the one hit, in `libSystem.IO.Compression.Native.so`, is a
+word in Brotli's built-in dictionary, in Microsoft's file byte for byte as the runtime pack has it.
+
+What the screenshots showed, and what was changed for it:
+
+- **On a phone on its side, track 2 was below the screen and could not be reached** (also in 1.1.0:
+  a lane was never under 110 dp, and the timeline does not scroll up and down). The lanes now share
+  the height there is, whatever it is.
+- **The button rows** stacked three deep on a tablet upright, each a third of the width. They now go
+  side by side as far as they fit: one line on a tablet on its side, two upright, three on a phone.
+- **A censored word at Fit is narrower than its label**, so on the phone it showed only as a dark red
+  wash. It now has a solid red band along its top as well; the label shows where there is room, and
+  only where the clip is on screen.
+- **The overview said "3:60"** for a four-minute song: the clock now rounds before it splits off the
+  minutes.
+
+Scripts: `phone-start.ps1` could not tell which of phone and tablet was running (`adb emu` finds an
+emulator only by an `emulator-NNNN` serial), and the tablet's first start failed on a log the stopped
+phone's helper still held; `phone-check.ps1` stood still ten minutes after its MP3 step, because
+`Start-Process -Wait` waits for the compiler server a first build leaves behind; and two builds on
+one day had the same version code (1.1.0-beta and the first 1.2.0-beta build, 26121701).
+
+**Not verified.** Anything by ear. Milestones 2 to 4 on his phone, and any real tablet. A phone on
+its side shows both tracks now, but its lanes are thin (about 35 dp of clip under each header);
+nothing drives it there.
+
 ## The stretch engine
 
 [Spike 01](SPIKE-01-stretch.md), on this CPU:
